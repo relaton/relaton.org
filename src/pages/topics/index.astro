@@ -1,0 +1,98 @@
+---
+import Base from "../../layouts/Base.astro";
+import { topics } from "../../data/topics";
+---
+<Base
+  title="Topical maps — Relaton"
+  description="Curated entry points into the Relaton Index: anchor standards with their edition chains, and live corpus queries for each topic."
+>
+  <main class="topics-page">
+    <div class="page-header">
+      <h1>Topical maps</h1>
+      <p class="page-subtitle">
+        Curated entry points into the Index. Each topic names its anchor
+        standards, shows every edition the corpus holds of each, and links
+        the live queries behind it — start here, then follow the graph.
+      </p>
+    </div>
+    <ul class="topic-grid">
+      {topics.map((topic) => (
+        <li class="topic-card">
+          <a href={`/topics/${topic.slug}/`}>
+            <h2>{topic.title}</h2>
+            <p class="topic-tagline">{topic.tagline}</p>
+            <p class="topic-meta">
+              {topic.anchors.length} anchor{topic.anchors.length === 1 ? "" : "s"}
+              <span class="anchor-chips" aria-hidden="true">
+                {topic.anchors.slice(0, 3).map((a) => (
+                  <code>{a.id}</code>
+                ))}
+              </span>
+            </p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </main>
+</Base>
+
+<style>
+  .topics-page {
+    max-width: 64rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 4rem;
+  }
+  .topic-grid {
+    list-style: none;
+    margin: 2rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 1.25rem;
+  }
+  .topic-card a {
+    display: block;
+    height: 100%;
+    padding: 1.4rem 1.4rem 1.2rem;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 12px;
+    background: var(--vp-c-bg-soft);
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 0.15s ease;
+  }
+  .topic-card a:hover {
+    border-color: var(--vp-c-brand-1);
+  }
+  .topic-card h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.15rem;
+    color: var(--vp-c-text-1);
+  }
+  .topic-tagline {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--vp-c-text-2);
+  }
+  .topic-meta {
+    margin: 1rem 0 0;
+    font-size: 0.8rem;
+    color: var(--vp-c-text-2);
+  }
+  .anchor-chips {
+    display: block;
+    margin-top: 0.4rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .anchor-chips code {
+    font-family: var(--vp-font-family-mono, "JetBrains Mono", monospace);
+    font-size: 0.72rem;
+    padding: 0.1rem 0.4rem;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 6px;
+    background: var(--vp-c-bg);
+  }
+</style>
