@@ -1,0 +1,333 @@
+---
+import Base from "../../layouts/Base.astro";
+import { topics, type Topic, type ResolveCandidate } from "../../data/topics";
+
+export async function getStaticPaths() {
+  return topics.map((topic) => ({
+    params: { slug: topic.slug },
+    props: { topic },
+  }));
+}
+
+type Edition = { year: string; key: string };
+type AnchorData = {
+  id: string;
+  note: string;
+  base: string;
+  title: string;
+  flavors: string[];
+  editions: Edition[];
+  recordUrl: string | null;
+};
+
+const API = "https://api.relaton.org";
+
+/**
+ * Resolve an anchor identifier at build time. The corpus is occasionally
+ * busy; a failed or empty resolve degrades to a plain identifier row with
+ * a live resolve link instead of failing the build.
+ */
+async function resolveAnchor(id: string, note: string): Promise<AnchorData> {
+  const fallback: AnchorData = {
+    id,
+    note,
+    base: id,
+    title: "",
+    flavors: [],
+    editions: [],
+    recordUrl: null,
+  };
+  try {
+    const res = await fetch(`${API}/v3/resolve?q=${encodeURIComponent(id)}`, {
+      headers: { accept: "application/json" },
+    });
+    if (!res.ok) return fallback;
+    const data = await res.json();
+    const candidates: ResolveCandidate[] = Array.isArray(data?.candidates)
+      ? data.candidates
+      : [];
+    if (!candidates.length) return fallback;
+
+    const flavors = [...new Set(candidates.map((c) => c.flavor).filter(Boolean))] as string[];
+
+    // Main-entry editions only: "IDENT:YYYY" with no slash or extra colon
+    // in the base (drops /Cor, /Amd, /CD supplements and dual-numbered keys).
+    const editions: Edition[] = [];
+    const seen = new Set<string>();
+    for (const c of candidates) {
+      const m = c.key.match(/^(.+):(\d{4})$/);
+      if (!m || m[1].includes("/") || m[1].includes(":")) continue;
+      if (seen.has(m[2])) continue;
+      seen.add(m[2]);
+      editions.push({ year: m[2], key: c.key });
+    }
+    editions.sort((a, b) => a.year.localeCompare(b.year));
+
+    const latest =
+      editions.length > 0
+        ? candidates.find((c) => c.key === editions[editions.length - 1].key)
+        : candidates[0];
+    const base = (latest?.key ?? candidates[0].key).replace(/:\d{4}$/, "");
+
+    return {
+      id,
+      note,
+      base,
+      title: latest?.title ?? "",
+      flavors,
+      editions,
+      recordUrl: latest ? `/records/?key=${encodeURIComponent(latest.key)}` : null,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+const { topic } = Astro.props;
+const anchors = [];
+for (const a of topic.anchors) {
+  anchors.push(await resolveAnchor(a.id, a.note));
+}
+---
+<Base
+  title={`${topic.title} standards — Relaton`}
+  description={topic.description}
+>
+  <main class="topic-page">
+    <div class="page-header">
+      <p class="crumb"><a href="/topics/">Topical maps</a> / {topic.title}</p>
+      <h1>{topic.title}</h1>
+      <p class="page-subtitle">{topic.description}</p>
+    </div>
+
+    <section class="anchor-section">
+      <h2>Anchor standards</h2>
+      <p class="section-note">
+        Every edition of each anchor held by the corpus, newest last. Open an
+        edition for its record, publication history, and citations.
+      </p>
+      <ul class="anchor-list">
+        {anchors.map((a) => (
+          <li class="anchor-row">
+            <div class="anchor-head">
+              {a.recordUrl ? (
+                <a class="anchor-id" href={a.recordUrl}>{a.base}</a>
+              ) : (
+                <span class="anchor-id">{a.base}</span>
+              )}
+              {a.flavors.map((f) => (
+                <span class="flavor-badge">{f}</span>
+              ))}
+            </div>
+            {a.title && <p class="anchor-title">{a.title}</p>}
+            <p class="anchor-note">{a.note}</p>
+            {a.editions.length > 1 && (
+              <p class="edition-spine">
+                {a.editions.map((e, i) => (
+                  <>
+                    {i > 0 && <span class="spine-dot">·</span>}
+                    <a
+                      class="edition-chip"
+                      href={`/records/?key=${encodeURIComponent(e.key)}`}
+                      title={e.key}
+                    >{e.year}</a>
+                  </>
+                ))}
+              </p>
+            )}
+            {!a.recordUrl && (
+              <p class="anchor-live">
+                <a href={`${API}/v3/resolve?q=${encodeURIComponent(a.id)}`}>
+                  resolve {a.id} live →
+                </a>
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="group-section">
+      <h2>Explore in the corpus</h2>
+      <ul class="group-list">
+        {topic.groups.map((g) => (
+          <li class="group-row">
+            <div class="group-head">
+              <span class="group-label">{g.label}</span>
+              {g.flavor && <span class="flavor-badge">{g.flavor}</span>}
+            </div>
+            <div class="group-links">
+              <a class="group-explore" href={`/records/?q=${encodeURIComponent(g.query)}`}>
+                Open in Record Explorer →
+              </a>
+              <a
+                class="group-api"
+                href={`${API}/v3/documents?q=${encodeURIComponent(g.query)}${g.flavor ? `&flavor=${g.flavor}` : ""}&limit=8`}
+              >
+                <code>GET /v3/documents?q={g.query}{g.flavor ? `&flavor=${g.flavor}` : ""}</code>
+              </a>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p class="mcp-note">
+        Agents: point an MCP client at
+        <code>https://mcp.relaton.org/mcp</code> — these topics are one
+        <code>search</code> or <code>resolve</code> call away.
+      </p>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .topic-page {
+    max-width: 60rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 4rem;
+  }
+  .crumb {
+    margin: 0 0 0.4rem;
+    font-size: 0.85rem;
+    color: var(--vp-c-text-2);
+  }
+  .crumb a {
+    color: var(--vp-c-brand-1);
+    text-decoration: none;
+  }
+  h2 {
+    font-size: 1.25rem;
+    margin: 2.5rem 0 0.4rem;
+  }
+  .section-note {
+    margin: 0 0 1.2rem;
+    font-size: 0.9rem;
+    color: var(--vp-c-text-2);
+  }
+  .anchor-list,
+  .group-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.9rem;
+  }
+  .anchor-row,
+  .group-row {
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 12px;
+    background: var(--vp-c-bg-soft);
+    padding: 1.1rem 1.3rem;
+  }
+  .anchor-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .anchor-id {
+    font-family: var(--vp-font-family-mono, "JetBrains Mono", monospace);
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+  a.anchor-id {
+    color: var(--vp-c-brand-1);
+    text-decoration: none;
+  }
+  a.anchor-id:hover {
+    text-decoration: underline;
+  }
+  .flavor-badge {
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 999px;
+    color: var(--vp-c-text-2);
+    background: var(--vp-c-bg);
+  }
+  .anchor-title {
+    margin: 0.45rem 0 0;
+    font-size: 0.95rem;
+    color: var(--vp-c-text-1);
+  }
+  .anchor-note {
+    margin: 0.2rem 0 0;
+    font-size: 0.85rem;
+    color: var(--vp-c-text-2);
+  }
+  .edition-spine {
+    margin: 0.7rem 0 0;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    font-family: var(--vp-font-family-mono, "JetBrains Mono", monospace);
+  }
+  .spine-dot {
+    color: var(--vp-c-text-3, var(--vp-c-text-2));
+  }
+  .edition-chip {
+    font-size: 0.8rem;
+    padding: 0.12rem 0.5rem;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 999px;
+    text-decoration: none;
+    color: var(--vp-c-brand-1);
+    background: var(--vp-c-bg);
+  }
+  .edition-chip:hover {
+    border-color: var(--vp-c-brand-1);
+  }
+  .anchor-live {
+    margin: 0.6rem 0 0;
+    font-size: 0.85rem;
+  }
+  .anchor-live a {
+    color: var(--vp-c-brand-1);
+  }
+  .group-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .group-label {
+    font-weight: 600;
+  }
+  .group-links {
+    margin-top: 0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.88rem;
+  }
+  .group-explore {
+    color: var(--vp-c-brand-1);
+    text-decoration: none;
+  }
+  .group-explore:hover {
+    text-decoration: underline;
+  }
+  .group-api code {
+    font-family: var(--vp-font-family-mono, "JetBrains Mono", monospace);
+    font-size: 0.76rem;
+    color: var(--vp-c-text-2);
+    text-decoration: none;
+    word-break: break-all;
+  }
+  .group-api {
+    text-decoration: none;
+  }
+  .group-api:hover code {
+    color: var(--vp-c-brand-1);
+  }
+  .mcp-note {
+    margin-top: 1.4rem;
+    font-size: 0.88rem;
+    color: var(--vp-c-text-2);
+  }
+  .mcp-note code {
+    font-family: var(--vp-font-family-mono, "JetBrains Mono", monospace);
+    font-size: 0.8rem;
+  }
+</style>

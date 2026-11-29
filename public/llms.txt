@@ -23,6 +23,7 @@ The open bibliographic index for standards and technical documents — ISO, IEC,
 
 ## Human access
 
+- Topical maps: https://relaton.org/topics/ — curated entry points (AI governance, information security, privacy, sustainability, quality and risk), each with anchor standards and their edition chains
 - Record Explorer: https://relaton.org/records/ — search, record metadata, publication history, copy-ready citations
 - Flavors and citation guides: https://relaton.org/flavors/
 - API documentation: https://relaton.org/api/
