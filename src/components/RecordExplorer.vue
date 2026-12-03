@@ -33,7 +33,7 @@
 
     <div v-if="record" class="record-zone">
       <section class="record-head">
-        <h2 class="record-docid">{{ record.docid || record.key }}</h2>
+        <h2 class="record-docid">{{ recordDocid }}</h2>
         <p v-for="t in recordTitles" :key="t" class="record-title">{{ t }}</p>
         <dl class="record-meta">
           <div v-for="m in recordMeta" :key="m.label" class="meta-row">
@@ -42,8 +42,15 @@
           </div>
         </dl>
         <div class="record-links">
-          <a v-if="recordUrl" :href="recordUrl" target="_blank" rel="noopener noreferrer">Get from the publisher ↗</a>
-          <a href="https://api.relaton.org/api" target="_blank" rel="noopener noreferrer">API</a>
+          <a
+            v-for="link in recordLinks"
+            :key="link.url"
+            :href="link.url"
+            target="_blank"
+            rel="noopener noreferrer"
+          >{{ link.label }} ↗</a>
+          <a :href="permalink">Permalink</a>
+          <a :href="`${API}/documents/${encodeURIComponent(selectedKey!)}`" target="_blank" rel="noopener noreferrer">API</a>
         </div>
       </section>
 
@@ -113,8 +120,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import RelationGraph from "./RelationGraph.vue";
+import { SITE_ORIGIN } from "../lib/catalog";
+import {
+  doctypeOf,
+  flavorOf,
+  keyFromPath,
+  primaryDocid,
+  publishedDate,
+  publisherLinks,
+  recordPath,
+  statusOf,
+  titleOf,
+} from "../lib/record";
 
 const API = "https://api.relaton.org/v3";
 
@@ -189,7 +208,11 @@ async function open(key: string) {
       fetch(`${API}/documents/${encodeURIComponent(key)}`, { headers: { accept: "application/json" } }),
       fetch(`${API}/documents/${encodeURIComponent(key)}/timeline`, { headers: { accept: "application/json" } }),
     ]);
-    if (recRes.ok) record.value = (await recRes.json()) as Record<string, unknown>;
+    if (recRes.ok) {
+      record.value = (await recRes.json()) as Record<string, unknown>;
+      document.getElementById("record-ssr")?.replaceChildren();
+      syncUrl();
+    }
     if (tlRes.ok) {
       const body = (await tlRes.json()) as { events?: typeof timeline.value };
       timeline.value = body.events ?? [];
@@ -203,7 +226,7 @@ async function open(key: string) {
 async function loadCitation() {
   const key = selectedKey.value;
   if (!key || !record.value) return;
-  const token = ++citationalToken;
+  const token = ++citationToken;
   try {
     const res = await fetch(`${API}/cite`, {
       method: "POST",
@@ -211,9 +234,9 @@ async function loadCitation() {
       body: JSON.stringify({ key, style: style.value }),
     });
     const body = (await res.json()) as CiteEnvelope;
-    if (token === citationalToken) citation.value = body.citation ?? "";
+    if (token === citationToken) citation.value = body.citation ?? "";
   } catch {
-    if (token === citationalToken) citation.value = "";
+    if (token === citationToken) citation.value = "";
   }
   copied.value = false;
 }
@@ -230,6 +253,10 @@ async function copyCitation() {
 }
 
 function syncUrl() {
+  if (keyFromPath(location.pathname) !== null && selectedKey.value) {
+    history.replaceState(null, "", recordPath(recordDocid.value ?? selectedKey.value));
+    return;
+  }
   const params = new URLSearchParams();
   if (query.value.trim()) params.set("q", query.value.trim());
   if (selectedKey.value) params.set("key", selectedKey.value);
@@ -237,54 +264,36 @@ function syncUrl() {
   history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
 }
 
-function textOf(v: unknown): string | null {
-  if (typeof v === "string") return v;
-  if (Array.isArray(v) && typeof v[0] === "string") return v[0];
-  if (Array.isArray(v) && v[0] && typeof v[0] === "object" && "content" in (v[0] as object)) {
-    return String((v[0] as { content: unknown }).content);
-  }
-  return null;
-}
+watch(style, () => loadCitation());
 
 const recordTitles = computed(() => {
-  const titles = record.value?.title;
-  if (!Array.isArray(titles)) return [];
-  return titles
-    .map((t) => (t && typeof t === "object" ? textOf((t as { content?: unknown }).content) : textOf(t)))
-    .filter((t): t is string => Boolean(t));
+  const title = titleOf(record.value);
+  return title ? [title] : [];
 });
+
+const recordDocid = computed(() => primaryDocid(record.value) ?? selectedKey.value);
+
+const permalink = computed(() => `${SITE_ORIGIN}${recordPath(recordDocid.value ?? "")}`);
 
 const recordMeta = computed(() => {
-  const r = record.value ?? {};
-  const rows: { label: string; value: string }[] = [];
-  const docids = Array.isArray(r.docidentifier) ? r.docidentifier : [];
-  const primary = docids.find((d) => d && typeof d === "object" && (d as { primary?: unknown }).primary === true);
-  const docid = textOf(primary ? (primary as { content?: unknown }).content : null) ?? r.docid;
-  if (typeof docid === "string" && docid) rows.push({ label: "Identifier", value: docid });
-  if (typeof r.flavor === "string" && r.flavor) rows.push({ label: "Flavor", value: r.flavor });
-  if (typeof r.doctype === "string" && r.doctype) rows.push({ label: "Type", value: r.doctype });
-  if (typeof r.status === "string" && r.status) rows.push({ label: "Status", value: r.status });
-  const dates = Array.isArray(r.date) ? r.date : [];
-  const published = dates.find((d) => d && typeof d === "object" && (d as { type?: unknown }).type === "published");
-  const on = published ? (published as { on?: unknown }).on : null;
-  if (typeof on === "string" && on) rows.push({ label: "Published", value: on });
-  if (typeof r.key === "string") rows.push({ label: "Corpus key", value: r.key });
-  return rows;
+  const doc = record.value;
+  const rows: [string, string | null][] = [
+    ["Flavor", flavorOf(doc)],
+    ["Type", doctypeOf(doc)],
+    ["Status", statusOf(doc)],
+    ["Published", publishedDate(doc)],
+    ["Corpus key", selectedKey.value],
+  ];
+  return rows
+    .filter((row): row is [string, string] => Boolean(row[1]))
+    .map(([label, value]) => ({ label, value }));
 });
 
-const recordUrl = computed(() => {
-  const links = record.value?.link;
-  if (!Array.isArray(links)) return null;
-  for (const l of links) {
-    const url = l && typeof l === "object" ? (l as { content?: unknown; url?: unknown }).url ?? (l as { content?: unknown }).content : null;
-    if (typeof url === "string" && url.startsWith("http")) return url;
-  }
-  return null;
-});
+const recordLinks = computed(() => publisherLinks(record.value));
 
 onMounted(async () => {
   const params = new URLSearchParams(location.search);
-  const key = params.get("key");
+  const key = keyFromPath(location.pathname) ?? params.get("key");
   const q = params.get("q");
   if (q) {
     query.value = q;
