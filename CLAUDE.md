@@ -81,7 +81,7 @@ Record field logic (`primaryDocid`, `publisherLinks`, `recordPath`, ...) lives i
 
 Three GitHub Actions workflows:
 - **build_deploy.yml** — `npm ci && npm run build`, uploads `dist/`, deploys to GitHub Pages on push to `main`
-- **deploy_workers.yml** — `npm ci && npm test && npm run build`, then `wrangler deploy` (assets + `worker/`) on push to `main`
+- **deploy_workers.yml** — `npm ci && npm test && npm run build`, then `wrangler deploy` (assets + `worker/`) on push to `main` and on `repository_dispatch`
 - **links.yml** — builds, serves `astro preview`, runs lychee link checker on `dist/**/*.html`
 
 ## Adding a new Relaton flavor
