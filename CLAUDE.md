@@ -73,6 +73,8 @@ All in `src/components/` (rendered as Astro islands; no VitePress `useData` — 
 - `/records/{key}.md` — the markdown mirror (with an ISO 690 citation from `/v3/cite`)
 - `/sitemaps/records.xml` and `/sitemaps/records/{flavor}-{n}.xml` — 40,000 URLs per shard, from `/v3/flavors` and `/collections/{flavor}/manifest`
 
+API failures: a 503 from the API gives 503 "busy"; any other failure gives 502. Each failed subrequest logs one `{"event":"api_error",...}` line with the URL, status and body start; read them with `npx wrangler tail relaton-www`. `api.relaton.org` is a Worker on the same zone, so `wrangler.jsonc` sets `global_fetch_strictly_public` (without it, the fetch fails with Cloudflare error 1042).
+
 Record field logic (`primaryDocid`, `publisherLinks`, `recordPath`, ...) lives in `src/lib/record.ts`; `RecordExplorer.vue` and the Worker share it. GitHub Pages has no Worker, so record paths 404 there; `/records/?key=` still works.
 
 ## CI/CD

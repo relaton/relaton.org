@@ -3,6 +3,7 @@
   "name": "relaton-www",
   "main": "worker/index.ts",
   "compatibility_date": "2026-07-01",
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
