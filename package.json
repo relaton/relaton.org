@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "test": "vitest run"
   },
   "repository": {
     "type": "git",
@@ -24,6 +25,7 @@
     "vue": "^3.5.35"
   },
   "devDependencies": {
+    "vitest": "^5.1.2",
     "wrangler": "^4.169.0"
   }
 }

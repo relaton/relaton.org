@@ -20,6 +20,12 @@ npm run build
 
 # Preview production build
 npm run preview
+
+# Unit tests (Vitest: src/lib and worker/)
+npm test
+
+# Run the Worker locally over dist/ (record pages, mirrors, sitemaps)
+npm run build && npx wrangler dev --local
 ```
 
 ## Content architecture
@@ -38,6 +44,8 @@ Pages live in `src/pages/`. Markdown pages declare their layout in frontmatter (
 | About / Get Started | `src/pages/about.md`, `src/pages/get-started.md` | `Docs.astro` layout without sidebar |
 
 ## Key configuration
+
+- `wrangler.jsonc` — Cloudflare Worker `relaton-www` (serves www.relaton.org). Static assets from `dist/`; the `worker/` script runs first for `/records/*` (except `/records/`) and `/sitemaps/records*`
 
 - `astro.config.mjs` — Astro config: `@astrojs/vue`, `@astrojs/mdx`, `@astrojs/sitemap`, Tailwind via `@tailwindcss/vite`
 - `src/styles/global.css` — Tailwind entry + typography plugin + custom-block/diagram styles
@@ -58,10 +66,20 @@ All in `src/components/` (rendered as Astro islands; no VitePress `useData` — 
 - `SiteFooter.vue` — Static footer (server-rendered, no hydration)
 - `GridControls.vue`, `CodeFormatTabs.vue`, `FlavorExtensions.vue` — Shared grid/tabs internals
 
+## Record pages Worker
+
+`worker/handler.ts` routes, with record data from `api.relaton.org`:
+- `/records/{encodeURIComponent(key)}/` — the `/records/` shell with a server-rendered summary in `#record-ssr`, title/description/canonical, and schema.org `Dataset` JSON-LD. A key that is not the primary docidentifier gets a 301 to it.
+- `/records/{key}.md` — the markdown mirror (with an ISO 690 citation from `/v3/cite`)
+- `/sitemaps/records.xml` and `/sitemaps/records/{flavor}-{n}.xml` — 40,000 URLs per shard, from `/v3/flavors` and `/collections/{flavor}/manifest`
+
+Record field logic (`primaryDocid`, `publisherLinks`, `recordPath`, ...) lives in `src/lib/record.ts`; `RecordExplorer.vue` and the Worker share it. GitHub Pages has no Worker, so record paths 404 there; `/records/?key=` still works.
+
 ## CI/CD
 
-Two GitHub Actions workflows:
+Three GitHub Actions workflows:
 - **build_deploy.yml** — `npm ci && npm run build`, uploads `dist/`, deploys to GitHub Pages on push to `main`
+- **deploy_workers.yml** — `npm ci && npm test && npm run build`, then `wrangler deploy` (assets + `worker/`) on push to `main`
 - **links.yml** — builds, serves `astro preview`, runs lychee link checker on `dist/**/*.html`
 
 ## Adding a new Relaton flavor

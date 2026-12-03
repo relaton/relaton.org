@@ -1,11 +1,17 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "relaton-www",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-07-01",
   "assets": {
     "directory": "dist",
+    "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "html_handling": "auto-trailing-slash"
+    "html_handling": "auto-trailing-slash",
+    "run_worker_first": ["/records/*", "!/records/", "/sitemaps/records*"]
+  },
+  "version_metadata": {
+    "binding": "CF_VERSION_METADATA"
   },
   "observability": {
     "enabled": true

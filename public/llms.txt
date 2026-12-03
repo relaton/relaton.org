@@ -25,6 +25,9 @@ The open bibliographic index for standards and technical documents — ISO, IEC,
 
 - Topical maps: https://relaton.org/topics/ — curated entry points (AI governance, information security, privacy, sustainability, quality and risk), each with anchor standards and their edition chains
 - Record Explorer: https://relaton.org/records/ — search, record metadata, publication history, copy-ready citations
+- Record pages: `https://www.relaton.org/records/<key>/` — one canonical page per record, with the key URL-encoded (`ISO/IEC 27001:2022` → `/records/ISO%2FIEC%2027001%3A2022/`) and schema.org Dataset JSON-LD
+- Markdown record mirrors: `https://www.relaton.org/records/<key>.md` — the same record as plain markdown (metadata, abstract, publisher links, relations, ISO 690 citation, provenance)
+- Record sitemaps: https://www.relaton.org/sitemaps/records.xml — a sitemap index with one shard per 40,000 records of each flavor
 - Flavors and citation guides: https://relaton.org/flavors/
 - API documentation: https://relaton.org/api/
 
