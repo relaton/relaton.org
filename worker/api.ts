@@ -16,9 +16,10 @@ export interface FlavorEntry {
   doc_count: number | null;
 }
 
-export interface ManifestEntry {
-  key?: string;
-  metadata?: { docid?: string };
+export interface KeyPage {
+  keys: string[];
+  next_cursor: string | null;
+  total: number;
 }
 
 export function documentUrl(key: string, format?: "yaml" | "xml"): string {
@@ -65,12 +66,15 @@ export async function fetchFlavors(api: ApiFetch): Promise<ApiResult<FlavorEntry
   return result.kind === "ok" ? { kind: "ok", body: result.body.flavors ?? [] } : result;
 }
 
-export async function fetchManifest(api: ApiFetch, flavor: string): Promise<ApiResult<ManifestEntry[]>> {
-  const result = await getJson<{ entries?: ManifestEntry[] }>(
-    api,
-    `${API_ORIGIN}/collections/${encodeURIComponent(flavor)}/manifest`,
-  );
-  return result.kind === "ok" ? { kind: "ok", body: result.body.entries ?? [] } : result;
+export function fetchKeyPage(
+  api: ApiFetch,
+  flavor: string,
+  limit: number,
+  cursor: string | null,
+): Promise<ApiResult<KeyPage>> {
+  const query = new URLSearchParams({ flavor, limit: String(limit) });
+  if (cursor) query.set("cursor", cursor);
+  return getJson(api, `${API_ORIGIN}/v3/documents/keys?${query}`);
 }
 
 export async function fetchCitation(api: ApiFetch, key: string, style: string): Promise<string | null> {

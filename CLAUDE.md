@@ -71,7 +71,7 @@ All in `src/components/` (rendered as Astro islands; no VitePress `useData` — 
 `worker/handler.ts` routes, with record data from `api.relaton.org`:
 - `/records/{encodeURIComponent(key)}/` — the `/records/` shell with a server-rendered summary in `#record-ssr`, title/description/canonical, and schema.org `Dataset` JSON-LD. A key that is not the primary docidentifier gets a 301 to it.
 - `/records/{key}.md` — the markdown mirror (with an ISO 690 citation from `/v3/cite`)
-- `/sitemaps/records.xml` and `/sitemaps/records/{flavor}-{n}.xml` — 40,000 URLs per shard, from `/v3/flavors` and `/collections/{flavor}/manifest`
+- `/sitemaps/records.xml` and `/sitemaps/records/{flavor}-{n}.xml` — 40,000 URLs per shard (the last shard takes up to 50,000), from `/v3/flavors` and the key listing `/v3/documents/keys` (shard n walks n cursor pages)
 
 API failures: a 503 from the API gives 503 "busy"; any other failure gives 502. Each failed subrequest logs one `{"event":"api_error",...}` line with the URL, status and body start; read them with `npx wrangler tail relaton-www`. `api.relaton.org` is a Worker on the same zone, so `wrangler.jsonc` sets `global_fetch_strictly_public` (without it, the fetch fails with Cloudflare error 1042).
 
