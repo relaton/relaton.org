@@ -23,20 +23,26 @@ const NOT_FOUND_PAGE = "<!doctype html><html><body><h1>Page not found</h1></body
 
 const FLAVORS = {
   flavors: [
-    { flavor: "iso", repo: "relaton/relaton-data-iso", indexed_at: "2026-12-02T12:41:43.547Z", doc_count: 80461 },
+    { flavor: "iso", repo: "relaton/relaton-data-iso", indexed_at: "2026-12-02T12:41:43.547Z", doc_count: 80462 },
     { flavor: "cie", repo: "relaton/relaton-data-cie", indexed_at: "2026-11-28T23:55:08.723Z", doc_count: 3 },
     { flavor: "empty", repo: "relaton/relaton-data-empty", indexed_at: null, doc_count: null },
   ],
 };
 
-const CIE_MANIFEST = {
-  count: 3,
-  entries: [
-    { key: "cie-001-1980", metadata: { docid: "CIE 001-1980" } },
-    { key: "cie-x", metadata: { docid: "CIE A&B <1>" } },
-    { key: "cie-no-docid", metadata: {} },
-  ],
-};
+const CIE_KEYS = ["CIE 001-1980", "CIE A&B <1>"];
+
+function isoKeys(count: number): string[] {
+  return Array.from({ length: count }, (_, i) => `ISO ${i}`);
+}
+
+function keyPage(keys: string[], url: URL): Response {
+  const limit = Number(url.searchParams.get("limit") ?? "10000");
+  const cursor = url.searchParams.get("cursor");
+  const start = cursor ? keys.indexOf(atob(cursor)) + 1 : 0;
+  const end = start + limit;
+  const nextCursor = end < keys.length ? btoa(keys[end - 1]) : null;
+  return json({ keys: keys.slice(start, end), next_cursor: nextCursor, total: keys.length });
+}
 
 interface Call {
   url: string;
@@ -53,6 +59,8 @@ interface Overrides {
   documentBody?: unknown;
   documentResponse?: () => Promise<Response>;
   flavorsResponse?: () => Promise<Response>;
+  keysResponse?: (url: URL) => Promise<Response>;
+  isoKeyCount?: number;
 }
 
 function dependencies(overrides: Overrides = {}) {
@@ -60,6 +68,14 @@ function dependencies(overrides: Overrides = {}) {
   const api = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input instanceof Request ? input.url : input);
     calls.push({ url, method: init?.method ?? "GET", body: (init?.body as string | undefined) ?? null });
+    if (url.startsWith(`${API}/v3/documents/keys?`)) {
+      const keysUrl = new URL(url);
+      if (overrides.keysResponse) return overrides.keysResponse(keysUrl);
+      const flavor = keysUrl.searchParams.get("flavor");
+      if (flavor === "cie") return keyPage(CIE_KEYS, keysUrl);
+      if (flavor === "iso") return keyPage(isoKeys(overrides.isoKeyCount ?? 80462), keysUrl);
+      return json({ title: "Not Found", status: 404 }, 404);
+    }
     if (url.startsWith(`${API}/v3/documents/`)) {
       if (overrides.documentResponse) return overrides.documentResponse();
       if (overrides.documentStatus === 503) {
@@ -72,11 +88,6 @@ function dependencies(overrides: Overrides = {}) {
     }
     if (url === `${API}/v3/cite`) return json({ citation: "ISO 9001:2015, Quality management systems" });
     if (url === `${API}/v3/flavors`) return overrides.flavorsResponse ? overrides.flavorsResponse() : json(FLAVORS);
-    if (url === `${API}/collections/cie/manifest`) return json(CIE_MANIFEST);
-    if (url === `${API}/collections/iso/manifest`) {
-      const entries = Array.from({ length: 80461 }, (_, i) => ({ key: `k${i}`, metadata: { docid: `ISO ${i}` } }));
-      return json({ count: entries.length, entries });
-    }
     return json({ title: "Not found" }, 404);
   };
   const assets = {
@@ -343,12 +354,70 @@ describe("record sitemaps", () => {
     expect(locs).toEqual([`${SITE}/records/CIE%20001-1980/`, `${SITE}/records/CIE%20A%26B%20%3C1%3E/`]);
   });
 
-  it("slices a large flavor into shards", async () => {
-    const { deps } = dependencies();
+  it("slices a large flavor into shards by walking the key listing", async () => {
+    const { deps, calls } = dependencies();
     const xml = await (await handleRequest(get("/sitemaps/records/iso-3.xml"), deps)).text();
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toHaveLength(461);
+    expect(locs).toHaveLength(462);
     expect(locs[0]).toBe(`${SITE}/records/ISO%2080000/`);
+    const keyCalls = calls.filter((call) => call.url.startsWith(`${API}/v3/documents/keys?`)).map((call) => new URL(call.url));
+    expect(keyCalls.map((url) => url.searchParams.get("limit"))).toEqual(["40000", "40000", "50000"]);
+    expect(keyCalls.map((url) => url.searchParams.get("cursor"))).toEqual([null, btoa("ISO 39999"), btoa("ISO 79999")]);
+    expect(calls.some((call) => call.url.includes("/collections/"))).toBe(false);
+  });
+
+  it("lists every record of a flavor once across its shards", async () => {
+    const { deps } = dependencies();
+    const locs: string[] = [];
+    for (const shard of [1, 2, 3]) {
+      const xml = await (await handleRequest(get(`/sitemaps/records/iso-${shard}.xml`), deps)).text();
+      locs.push(...[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]));
+    }
+    expect(locs).toHaveLength(FLAVORS.flavors[0].doc_count);
+    expect(new Set(locs).size).toBe(locs.length);
+  });
+
+  it("puts keys past doc_count in the last shard", async () => {
+    const { deps } = dependencies({ isoKeyCount: 80500 });
+    const xml = await (await handleRequest(get("/sitemaps/records/iso-3.xml"), deps)).text();
+    expect([...xml.matchAll(/<loc>/g)]).toHaveLength(500);
+  });
+
+  it("answers an empty shard when the listing ends before it", async () => {
+    const { deps } = dependencies({ isoKeyCount: 30000 });
+    const res = await handleRequest(get("/sitemaps/records/iso-3.xml"), deps);
+    expect(res.status).toBe(200);
+    expect(await res.text()).not.toContain("<url>");
+  });
+
+  it("logs the keys that do not fit in the last shard", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps } = dependencies({ isoKeyCount: 130001 });
+    const xml = await (await handleRequest(get("/sitemaps/records/iso-3.xml"), deps)).text();
+    expect([...xml.matchAll(/<loc>/g)]).toHaveLength(50000);
+    expect(log).toHaveBeenCalledWith(JSON.stringify({ event: "sitemap_truncated", flavor: "iso", shard: 3, limit: 50000 }));
+  });
+
+  it("answers 404 when the key listing does not know the flavor", async () => {
+    const { deps } = dependencies({ keysResponse: async () => json({ title: "Not Found", status: 404 }, 404) });
+    expect((await handleRequest(get("/sitemaps/records/iso-1.xml"), deps)).status).toBe(404);
+  });
+
+  it("answers 503 when an earlier page of the key listing is busy", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps } = dependencies({
+      keysResponse: async (url) =>
+        url.searchParams.get("cursor") ? json({ title: "Dataset busy", status: 503 }, 503) : keyPage(isoKeys(80462), url),
+    });
+    expect((await handleRequest(get("/sitemaps/records/iso-3.xml"), deps)).status).toBe(503);
+  });
+
+  it("answers 503 when the key listing is busy, else 502", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const busy = dependencies({ keysResponse: async () => json({ title: "Dataset busy", status: 503 }, 503) });
+    expect((await handleRequest(get("/sitemaps/records/iso-1.xml"), busy.deps)).status).toBe(503);
+    const broken = dependencies({ keysResponse: async () => new Response("error", { status: 500 }) });
+    expect((await handleRequest(get("/sitemaps/records/iso-1.xml"), broken.deps)).status).toBe(502);
   });
 
   it("answers 404 for a shard past the end or an unknown flavor", async () => {

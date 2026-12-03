@@ -3,15 +3,16 @@ import {
   fetchCitation,
   fetchDocument,
   fetchFlavors,
-  fetchManifest,
+  fetchKeyPage,
   findFlavor,
   repositoryUrl,
   type ApiFetch,
+  type ApiResult,
 } from "./api";
 import { SITE_ORIGIN, type RecordContext } from "./jsonld";
 import { markdownPath, recordMarkdown } from "./markdown";
 import { renderRecordPage } from "./page";
-import { shardCount, shardEntries, sitemapIndex, sitemapShard } from "./sitemap";
+import { MAX_SITEMAP_URLS, SHARD_SIZE, shardCount, sitemapIndex, sitemapShard } from "./sitemap";
 
 export interface AssetFetcher {
   fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
@@ -110,16 +111,41 @@ async function recordSitemapIndex(deps: WorkerDependencies): Promise<Response> {
   return textResponse(sitemapIndex(flavors.body), "application/xml; charset=utf-8");
 }
 
+function noSuchSitemap(): Response {
+  return textResponse("No such sitemap.\n", "text/plain; charset=utf-8", 404);
+}
+
+function logTruncatedShard(flavor: string, shard: number): void {
+  console.error(JSON.stringify({ event: "sitemap_truncated", flavor, shard, limit: MAX_SITEMAP_URLS }));
+}
+
+async function shardKeys(api: ApiFetch, flavor: string, shard: number, shards: number): Promise<ApiResult<string[]>> {
+  let cursor: string | null = null;
+  for (let page = 1; page <= shard; page++) {
+    const limit = page === shards ? MAX_SITEMAP_URLS : SHARD_SIZE;
+    const result = await fetchKeyPage(api, flavor, limit, cursor);
+    if (result.kind !== "ok") return result;
+    if (page === shard) {
+      if (page === shards && result.body.next_cursor) logTruncatedShard(flavor, shard);
+      return { kind: "ok", body: result.body.keys ?? [] };
+    }
+    cursor = result.body.next_cursor;
+    if (!cursor) break;
+  }
+  return { kind: "ok", body: [] };
+}
+
 async function recordSitemapShard(flavor: string, shard: number, deps: WorkerDependencies): Promise<Response> {
   const flavors = await fetchFlavors(deps.api);
   if (flavors.kind !== "ok") return unavailable(flavors);
   const entry = flavors.body.find((candidate) => candidate.flavor === flavor);
   const shards = entry ? shardCount(entry) : 0;
-  if (!entry || shard < 1 || shard > shards) return textResponse("No such sitemap.\n", "text/plain; charset=utf-8", 404);
+  if (!entry || shard < 1 || shard > shards) return noSuchSitemap();
 
-  const manifest = await fetchManifest(deps.api, flavor);
-  if (manifest.kind !== "ok") return unavailable(manifest);
-  return textResponse(sitemapShard(shardEntries(manifest.body, shard, shards)), "application/xml; charset=utf-8");
+  const keys = await shardKeys(deps.api, flavor, shard, shards);
+  if (keys.kind === "not-found") return noSuchSitemap();
+  if (keys.kind === "unavailable") return unavailable(keys);
+  return textResponse(sitemapShard(keys.body), "application/xml; charset=utf-8");
 }
 
 export async function handleRequest(request: Request, deps: WorkerDependencies): Promise<Response> {
