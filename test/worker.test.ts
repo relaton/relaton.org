@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import iso9001 from "./fixtures/iso-9001-2015.json";
 import { handleRequest, type WorkerDependencies } from "../worker/handler";
 import { edgeCacheKey } from "../worker/index";
 
 const API = "https://api.relaton.org";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 const SITE = "https://www.relaton.org";
 
 const SHELL = `<!doctype html><html lang="en"><head>
@@ -43,12 +48,20 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-function dependencies(overrides: { documentStatus?: number; documentBody?: unknown } = {}) {
+interface Overrides {
+  documentStatus?: number;
+  documentBody?: unknown;
+  documentResponse?: () => Promise<Response>;
+  flavorsResponse?: () => Promise<Response>;
+}
+
+function dependencies(overrides: Overrides = {}) {
   const calls: Call[] = [];
   const api = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input instanceof Request ? input.url : input);
     calls.push({ url, method: init?.method ?? "GET", body: (init?.body as string | undefined) ?? null });
     if (url.startsWith(`${API}/v3/documents/`)) {
+      if (overrides.documentResponse) return overrides.documentResponse();
       if (overrides.documentStatus === 503) {
         return json({ type: `${API}/problems/overloaded`, title: "Dataset busy", status: 503 }, 503);
       }
@@ -58,7 +71,7 @@ function dependencies(overrides: { documentStatus?: number; documentBody?: unkno
       return json({ title: "Not found", status: 404 }, 404);
     }
     if (url === `${API}/v3/cite`) return json({ citation: "ISO 9001:2015, Quality management systems" });
-    if (url === `${API}/v3/flavors`) return json(FLAVORS);
+    if (url === `${API}/v3/flavors`) return overrides.flavorsResponse ? overrides.flavorsResponse() : json(FLAVORS);
     if (url === `${API}/collections/cie/manifest`) return json(CIE_MANIFEST);
     if (url === `${API}/collections/iso/manifest`) {
       const entries = Array.from({ length: 80461 }, (_, i) => ({ key: `k${i}`, metadata: { docid: `ISO ${i}` } }));
@@ -192,6 +205,63 @@ describe("record page", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
+  it("answers 502 when the API refuses the subrequest, and logs the real status", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps } = dependencies({
+      documentResponse: async () => new Response("error code: 1042", { status: 403 }),
+    });
+    const res = await handleRequest(get("/records/ISO%209001%3A2015/"), deps);
+
+    expect(res.status).toBe(502);
+    expect(await res.text()).toBe("The Relaton API did not answer. Retry shortly.\n");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(log).toHaveBeenCalledTimes(1);
+    const entry = JSON.parse(String(log.mock.calls[0][0]));
+    expect(entry).toEqual({
+      event: "api_error",
+      url: `${API}/v3/documents/ISO%209001%3A2015`,
+      status: 403,
+      body: "error code: 1042",
+    });
+  });
+
+  it("answers 502 and logs the error when the subrequest throws", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps } = dependencies({
+      documentResponse: async () => {
+        throw new TypeError("fetch failed");
+      },
+    });
+    const res = await handleRequest(get("/records/ISO%209001%3A2015/"), deps);
+
+    expect(res.status).toBe(502);
+    expect(JSON.parse(String(log.mock.calls[0][0]))).toEqual({
+      event: "api_error",
+      url: `${API}/v3/documents/ISO%209001%3A2015`,
+      status: null,
+      error: "TypeError: fetch failed",
+    });
+  });
+
+  it("logs a 503 from the API and keeps the busy answer", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps } = dependencies({ documentStatus: 503 });
+    const res = await handleRequest(get("/records/ISO%209001%3A2015/"), deps);
+
+    expect(res.status).toBe(503);
+    expect(await res.text()).toBe("The Relaton API is busy. Retry shortly.\n");
+    expect(JSON.parse(String(log.mock.calls[0][0])).status).toBe(503);
+  });
+
+  it("logs a failed flavor lookup and still renders the page", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps } = dependencies({ flavorsResponse: async () => new Response("bad gateway", { status: 502 }) });
+    const res = await handleRequest(get("/records/ISO%209001%3A2015/"), deps);
+
+    expect(res.status).toBe(200);
+    expect(JSON.parse(String(log.mock.calls[0][0]))).toMatchObject({ url: `${API}/v3/flavors`, status: 502 });
+  });
+
   it("passes the explorer index and other paths to the static assets", async () => {
     const { deps } = dependencies();
     expect(await (await handleRequest(get("/records/"), deps)).text()).toContain("Record Explorer");
@@ -202,6 +272,21 @@ describe("record page", () => {
     const { deps } = dependencies();
     const res = await handleRequest(get("/records/ISO%209001%3A2015/"), deps);
     expect(res.headers.get("cache-control")).toBe("public, max-age=300, s-maxage=86400");
+  });
+});
+
+describe("sitemap errors", () => {
+  it("answers 502 when the flavor list fails with a non-busy status", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps } = dependencies({ flavorsResponse: async () => new Response("error code: 1042", { status: 403 }) });
+    expect((await handleRequest(get("/sitemaps/records.xml"), deps)).status).toBe(502);
+  });
+});
+
+describe("worker configuration", () => {
+  it("sends subrequests to the public internet, so same-zone Workers answer", () => {
+    const config = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+    expect(config).toMatch(/"compatibility_flags":\s*\[[^\]]*"global_fetch_strictly_public"/);
   });
 });
 

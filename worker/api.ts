@@ -2,7 +2,12 @@ export const API_ORIGIN = "https://api.relaton.org";
 
 export type ApiFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
-export type ApiResult<T> = { kind: "ok"; body: T } | { kind: "not-found" } | { kind: "unavailable" };
+export type ApiResult<T> =
+  | { kind: "ok"; body: T }
+  | { kind: "not-found" }
+  | { kind: "unavailable"; status: number | null };
+
+const LOGGED_BODY_LENGTH = 300;
 
 export interface FlavorEntry {
   flavor: string;
@@ -21,21 +26,33 @@ export function documentUrl(key: string, format?: "yaml" | "xml"): string {
   return format ? `${url}?format=${format}` : url;
 }
 
-async function readJson<T>(response: Response): Promise<ApiResult<T>> {
-  if (response.status === 404) return { kind: "not-found" };
-  if (!response.ok) return { kind: "unavailable" };
-  try {
-    return { kind: "ok", body: (await response.json()) as T };
-  } catch {
-    return { kind: "unavailable" };
-  }
+async function logFailedResponse(url: string, response: Response): Promise<void> {
+  const body = await response.text().catch(() => "");
+  console.error(JSON.stringify({ event: "api_error", url, status: response.status, body: body.slice(0, LOGGED_BODY_LENGTH) }));
+}
+
+function logFailedRequest(url: string, error: unknown): void {
+  console.error(JSON.stringify({ event: "api_error", url, status: null, error: String(error) }));
 }
 
 async function getJson<T>(api: ApiFetch, url: string): Promise<ApiResult<T>> {
+  let response: Response;
   try {
-    return await readJson<T>(await api(url, { headers: { accept: "application/json" } }));
-  } catch {
-    return { kind: "unavailable" };
+    response = await api(url, { headers: { accept: "application/json" } });
+  } catch (error) {
+    logFailedRequest(url, error);
+    return { kind: "unavailable", status: null };
+  }
+  if (response.status === 404) return { kind: "not-found" };
+  if (!response.ok) {
+    await logFailedResponse(url, response);
+    return { kind: "unavailable", status: response.status };
+  }
+  try {
+    return { kind: "ok", body: (await response.json()) as T };
+  } catch (error) {
+    logFailedRequest(url, error);
+    return { kind: "unavailable", status: response.status };
   }
 }
 
@@ -57,16 +74,21 @@ export async function fetchManifest(api: ApiFetch, flavor: string): Promise<ApiR
 }
 
 export async function fetchCitation(api: ApiFetch, key: string, style: string): Promise<string | null> {
+  const url = `${API_ORIGIN}/v3/cite`;
   try {
-    const response = await api(`${API_ORIGIN}/v3/cite`, {
+    const response = await api(url, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({ key, style }),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      await logFailedResponse(url, response);
+      return null;
+    }
     const body = (await response.json()) as { citation?: unknown };
     return typeof body.citation === "string" && body.citation ? body.citation : null;
-  } catch {
+  } catch (error) {
+    logFailedRequest(url, error);
     return null;
   }
 }

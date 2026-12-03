@@ -42,9 +42,13 @@ function redirect(path: string): Response {
   return new Response(null, { status: 301, headers: { location: `${SITE_ORIGIN}${path}`, "cache-control": CACHEABLE } });
 }
 
-function unavailable(): Response {
-  return new Response("The Relaton API is busy. Retry shortly.\n", {
-    status: 503,
+const API_BUSY_STATUS = 503;
+
+function unavailable(failure: { status?: number | null } | null): Response {
+  const isBusy = failure?.status === API_BUSY_STATUS;
+  const message = isBusy ? "The Relaton API is busy. Retry shortly.\n" : "The Relaton API did not answer. Retry shortly.\n";
+  return new Response(message, {
+    status: isBusy ? 503 : 502,
     headers: { "content-type": "text/plain; charset=utf-8", "retry-after": RETRY_AFTER_SECONDS, "cache-control": "no-store" },
   });
 }
@@ -73,7 +77,7 @@ async function recordContext(api: ApiFetch, key: string, doc: unknown): Promise<
 async function recordPage(request: Request, key: string, deps: WorkerDependencies): Promise<Response> {
   const result = await fetchDocument(deps.api, key);
   if (result.kind === "not-found") return notFoundPage(request, deps);
-  if (result.kind === "unavailable") return unavailable();
+  if (result.kind === "unavailable") return unavailable(result);
   const canonicalKey = primaryDocid(result.body) ?? key;
   if (canonicalKey !== key) return redirect(recordPath(canonicalKey));
 
@@ -81,7 +85,7 @@ async function recordPage(request: Request, key: string, deps: WorkerDependencie
     recordContext(deps.api, key, result.body),
     deps.assets.fetch(new Request(new URL("/records/", request.url))),
   ]);
-  if (!shell.ok) return unavailable();
+  if (!shell.ok) return unavailable(null);
   const html = renderRecordPage(await shell.text(), result.body, context);
   return textResponse(html, "text/html; charset=utf-8", 200, CACHEABLE_PAGE);
 }
@@ -89,7 +93,7 @@ async function recordPage(request: Request, key: string, deps: WorkerDependencie
 async function recordMarkdownMirror(key: string, deps: WorkerDependencies): Promise<Response> {
   const result = await fetchDocument(deps.api, key);
   if (result.kind === "not-found") return notFoundText();
-  if (result.kind === "unavailable") return unavailable();
+  if (result.kind === "unavailable") return unavailable(result);
   const canonicalKey = primaryDocid(result.body) ?? key;
   if (canonicalKey !== key) return redirect(markdownPath(canonicalKey));
 
@@ -102,19 +106,19 @@ async function recordMarkdownMirror(key: string, deps: WorkerDependencies): Prom
 
 async function recordSitemapIndex(deps: WorkerDependencies): Promise<Response> {
   const flavors = await fetchFlavors(deps.api);
-  if (flavors.kind !== "ok") return unavailable();
+  if (flavors.kind !== "ok") return unavailable(flavors);
   return textResponse(sitemapIndex(flavors.body), "application/xml; charset=utf-8");
 }
 
 async function recordSitemapShard(flavor: string, shard: number, deps: WorkerDependencies): Promise<Response> {
   const flavors = await fetchFlavors(deps.api);
-  if (flavors.kind !== "ok") return unavailable();
+  if (flavors.kind !== "ok") return unavailable(flavors);
   const entry = flavors.body.find((candidate) => candidate.flavor === flavor);
   const shards = entry ? shardCount(entry) : 0;
   if (!entry || shard < 1 || shard > shards) return textResponse("No such sitemap.\n", "text/plain; charset=utf-8", 404);
 
   const manifest = await fetchManifest(deps.api, flavor);
-  if (manifest.kind !== "ok") return unavailable();
+  if (manifest.kind !== "ok") return unavailable(manifest);
   return textResponse(sitemapShard(shardEntries(manifest.body, shard, shards)), "application/xml; charset=utf-8");
 }
 
