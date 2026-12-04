@@ -46,6 +46,16 @@
             <dt>{{ m.label }}</dt>
             <dd>{{ m.value }}</dd>
           </div>
+          <div v-if="provenance.repositoryUrl" class="meta-row">
+            <dt>Source repository</dt>
+            <dd>
+              <a :href="provenance.repositoryUrl" target="_blank" rel="noopener noreferrer">{{ provenance.repositoryName }}</a>
+            </dd>
+          </div>
+          <div v-if="provenance.indexed" class="meta-row">
+            <dt>Indexed</dt>
+            <dd>{{ provenance.indexed }}</dd>
+          </div>
         </dl>
         <div class="record-links">
           <a
@@ -132,11 +142,14 @@ import { SITE_ORIGIN } from "../lib/catalog";
 import {
   doctypeOf,
   flavorOf,
+  indexedDate,
   keyFromPath,
   primaryDocid,
   publishedDate,
   publisherLinks,
   recordPath,
+  sourceRepositoryName,
+  sourceRepositoryUrl,
   statusOf,
   titleOf,
 } from "../lib/record";
@@ -163,6 +176,15 @@ const copied = ref(false);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let citationToken = 0;
 let searchToken = 0;
+let flavorSourcesLoad: Promise<void> | undefined;
+
+interface FlavorSource {
+  flavor: string;
+  repo: string | null;
+  indexed_at: string | null;
+}
+
+const flavorSources = ref(new Map<string, FlavorSource>());
 
 interface CiteEnvelope {
   citation?: string;
@@ -207,6 +229,7 @@ async function open(key: string) {
     ]);
     if (recRes.ok) {
       record.value = (await recRes.json()) as Record<string, unknown>;
+      loadFlavorSources();
       document.getElementById("record-ssr")?.replaceChildren();
       syncUrl();
     }
@@ -218,6 +241,18 @@ async function open(key: string) {
   } catch {
     /* record panel stays empty on network failure */
   }
+}
+
+function loadFlavorSources() {
+  flavorSourcesLoad ??= fetch(`${API}/flavors`, { headers: { accept: "application/json" } })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`flavors ${res.status}`);
+      const body = (await res.json()) as { flavors?: FlavorSource[] };
+      flavorSources.value = new Map((body.flavors ?? []).map((entry) => [entry.flavor, entry]));
+    })
+    .catch(() => {
+      flavorSourcesLoad = undefined;
+    });
 }
 
 async function loadCitation() {
@@ -287,6 +322,16 @@ const recordMeta = computed(() => {
 });
 
 const recordLinks = computed(() => publisherLinks(record.value));
+
+const provenance = computed(() => {
+  const flavor = flavorOf(record.value);
+  const source = flavor ? flavorSources.value.get(flavor) : undefined;
+  return {
+    repositoryUrl: sourceRepositoryUrl(flavor, source?.repo),
+    repositoryName: sourceRepositoryName(flavor, source?.repo),
+    indexed: indexedDate(source?.indexed_at),
+  };
+});
 
 onMounted(async () => {
   const params = new URLSearchParams(location.search);

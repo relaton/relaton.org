@@ -75,7 +75,7 @@ All in `src/components/` (rendered as Astro islands; no VitePress `useData` — 
 
 API failures: a 503 from the API gives 503 "busy"; any other failure gives 502. Each failed subrequest logs one `{"event":"api_error",...}` line with the URL, status and body start; read them with `npx wrangler tail relaton-www`. `api.relaton.org` is a Worker on the same zone, so `wrangler.jsonc` sets `global_fetch_strictly_public` (without it, the fetch fails with Cloudflare error 1042).
 
-Record field logic (`primaryDocid`, `publisherLinks`, `recordPath`, ...) lives in `src/lib/record.ts`; `RecordExplorer.vue` and the Worker share it.
+Record field logic (`primaryDocid`, `publisherLinks`, `recordPath`, ...) lives in `src/lib/record.ts`; `RecordExplorer.vue` and the Worker share it. Provenance (the source repository and the index date, from `/v3/flavors` `repo` and `indexed_at`) uses `sourceRepositoryUrl` and `indexedDate`; it shows on the record page, in the Explorer, in the `.md` mirror and in the JSON-LD (`isBasedOn`, `dateModified`).
 
 The Record Explorer search (`src/lib/search.ts`) sends a query that contains a digit to `/v3/resolve` first (ranked identifier candidates), then fills up to 10 hits from `/v3/documents` `items` and `fuzzy_hits`. `/v3/documents` alone sorts by key, so `ISO 9001` would not appear. Queries without a digit skip `/v3/resolve`, because a failed parse there is logged as a grammar miss. A 503 with no hits shows "busy"; another failure shows "did not answer".
 

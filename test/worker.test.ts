@@ -130,6 +130,25 @@ describe("record page", () => {
     expect(html).toContain('<div id="record-ssr" data-astro-cid-b6jyvnjb data-record-key="ISO 9001:2015">');
   });
 
+  it("shows the provenance of the record", async () => {
+    const { deps } = dependencies();
+    const html = await (await handleRequest(get("/records/ISO%209001%3A2015/"), deps)).text();
+
+    expect(html).toContain("<h3>Provenance</h3>");
+    expect(html).toContain(
+      '<dt>Source repository</dt><dd><a href="https://github.com/relaton/relaton-data-iso" rel="noopener noreferrer">relaton/relaton-data-iso</a></dd>',
+    );
+    expect(html).toContain("<dt>Indexed</dt><dd>2026-12-02</dd>");
+  });
+
+  it("shows the fallback repository and no index date when the flavor list fails", async () => {
+    const { deps } = dependencies({ flavorsResponse: async () => new Response("bad gateway", { status: 502 }) });
+    const html = await (await handleRequest(get("/records/ISO%209001%3A2015/"), deps)).text();
+
+    expect(html).toContain('href="https://github.com/relaton/relaton-data-iso"');
+    expect(html).not.toContain("<dt>Indexed</dt>");
+  });
+
   it("replaces the catalog JSON-LD with a record Dataset", async () => {
     const { deps } = dependencies();
     const html = await (await handleRequest(get("/records/ISO%209001%3A2015/"), deps)).text();

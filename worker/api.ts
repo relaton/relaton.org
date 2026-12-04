@@ -1,3 +1,5 @@
+import { sourceRepositoryUrl } from "../src/lib/record";
+
 export const API_ORIGIN = "https://api.relaton.org";
 
 export type ApiFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -104,6 +106,5 @@ export async function findFlavor(api: ApiFetch, flavor: string | null): Promise<
 }
 
 export function repositoryUrl(flavor: string | null, entry: FlavorEntry | null): string | null {
-  const repo = entry?.repo ?? (flavor ? `relaton/relaton-data-${flavor}` : null);
-  return repo ? `https://github.com/${repo}` : null;
+  return sourceRepositoryUrl(flavor, entry?.repo);
 }
