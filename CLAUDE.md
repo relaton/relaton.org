@@ -77,6 +77,8 @@ API failures: a 503 from the API gives 503 "busy"; any other failure gives 502. 
 
 Record field logic (`primaryDocid`, `publisherLinks`, `recordPath`, ...) lives in `src/lib/record.ts`; `RecordExplorer.vue` and the Worker share it.
 
+The Record Explorer search (`src/lib/search.ts`) sends a query that contains a digit to `/v3/resolve` first (ranked identifier candidates), then fills up to 10 hits from `/v3/documents` `items` and `fuzzy_hits`. `/v3/documents` alone sorts by key, so `ISO 9001` would not appear. Queries without a digit skip `/v3/resolve`, because a failed parse there is logged as a grammar miss. A 503 with no hits shows "busy"; another failure shows "did not answer".
+
 ## CI/CD
 
 Two GitHub Actions workflows (there is no GitHub Pages deploy, #124):
