@@ -139,3 +139,21 @@ export function keyFromPath(pathname: string): string | null {
     return null;
   }
 }
+
+const REPOSITORY_NAME = /^[\w.-]+\/[\w.-]+$/;
+const FLAVOR_NAME = /^[\w-]+$/;
+const INDEX_DATE = /^(\d{4}-\d{2}-\d{2})(?:T|$)/;
+
+export function sourceRepositoryName(flavor: string | null, repo: string | null | undefined): string | null {
+  if (repo && REPOSITORY_NAME.test(repo)) return repo;
+  return flavor && FLAVOR_NAME.test(flavor) ? `relaton/relaton-data-${flavor}` : null;
+}
+
+export function sourceRepositoryUrl(flavor: string | null, repo: string | null | undefined): string | null {
+  const name = sourceRepositoryName(flavor, repo);
+  return name ? `https://github.com/${name}` : null;
+}
+
+export function indexedDate(indexedAt: string | null | undefined): string | null {
+  return indexedAt?.match(INDEX_DATE)?.[1] ?? null;
+}

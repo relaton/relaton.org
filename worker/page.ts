@@ -2,6 +2,7 @@ import {
   abstractOf,
   doctypeOf,
   flavorOf,
+  indexedDate,
   publishedDate,
   publisherLinks,
   publisherName,
@@ -26,6 +27,21 @@ export function escapeHtml(text: string): string {
 function shorten(text: string, length: number): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length <= length ? flat : `${flat.slice(0, length - 1).trimEnd()}…`;
+}
+
+const GITHUB_ORIGIN = "https://github.com/";
+
+function provenanceList(context: RecordContext): string {
+  const rows: string[] = [];
+  if (context.repositoryUrl) {
+    const name = context.repositoryUrl.replace(GITHUB_ORIGIN, "");
+    rows.push(
+      `<div><dt>Source repository</dt><dd><a href="${escapeHtml(context.repositoryUrl)}" rel="noopener noreferrer">${escapeHtml(name)}</a></dd></div>`,
+    );
+  }
+  const indexed = indexedDate(context.indexedAt);
+  if (indexed) rows.push(`<div><dt>Indexed</dt><dd>${escapeHtml(indexed)}</dd></div>`);
+  return rows.join("");
 }
 
 function recordSummary(doc: unknown, context: RecordContext): string {
@@ -55,6 +71,8 @@ function recordSummary(doc: unknown, context: RecordContext): string {
     )
     .join("");
 
+  const provenance = provenanceList(context);
+
   return [
     `<article class="record-ssr">`,
     `<h2>${escapeHtml(context.key)}</h2>`,
@@ -63,6 +81,7 @@ function recordSummary(doc: unknown, context: RecordContext): string {
     abstract ? `<p>${escapeHtml(abstract)}</p>` : "",
     links ? `<h3>Get the document</h3><ul>${links}</ul>` : "",
     relations ? `<h3>Relations</h3><ul>${relations}</ul>` : "",
+    provenance ? `<h3>Provenance</h3><dl>${provenance}</dl>` : "",
     `<p><a href="${escapeHtml(context.markdownUrl)}">Markdown version</a></p>`,
     `</article>`,
   ].join("");

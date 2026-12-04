@@ -4,6 +4,7 @@ import {
   abstractOf,
   doctypeOf,
   flavorOf,
+  indexedDate,
   keyFromPath,
   languagesOf,
   primaryDocid,
@@ -12,6 +13,7 @@ import {
   publisherName,
   recordPath,
   relationsOf,
+  sourceRepositoryUrl,
   statusOf,
   titleOf,
 } from "../src/lib/record";
@@ -99,5 +101,34 @@ describe("record paths", () => {
 
   it("does not throw on a malformed escape", () => {
     expect(keyFromPath("/records/%E0%A4%A/")).toBeNull();
+  });
+});
+
+describe("record provenance", () => {
+  it("links the source repository of the flavor", () => {
+    expect(sourceRepositoryUrl("iso", "relaton/relaton-data-iso")).toBe("https://github.com/relaton/relaton-data-iso");
+  });
+
+  it("falls back to the relaton-data repository of the flavor", () => {
+    expect(sourceRepositoryUrl("cie", null)).toBe("https://github.com/relaton/relaton-data-cie");
+  });
+
+  it("gives no repository without a flavor or a repo", () => {
+    expect(sourceRepositoryUrl(null, null)).toBeNull();
+  });
+
+  it("does not link a repo that is not an owner/name pair", () => {
+    expect(sourceRepositoryUrl("iso", "javascript:alert(1)")).toBe("https://github.com/relaton/relaton-data-iso");
+    expect(sourceRepositoryUrl("../x", null)).toBeNull();
+  });
+
+  it("reads the date of the index time", () => {
+    expect(indexedDate("2026-12-02T12:41:43.547Z")).toBe("2026-12-02");
+    expect(indexedDate("2026-12-02")).toBe("2026-12-02");
+  });
+
+  it("gives no date for a missing or malformed index time", () => {
+    expect(indexedDate(null)).toBeNull();
+    expect(indexedDate("yesterday")).toBeNull();
   });
 });
