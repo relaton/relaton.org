@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) for working with cod
 
 ## Project overview
 
-Relaton.org is the documentation website for the [Relaton](https://github.com/metanorma/relaton) project — a unified bibliographic data model and tooling for citing technical standards (ISO, IEC, ITU, NIST, IEEE, etc.). The site is built with **Astro 7 + Vite 8 + Tailwind CSS 4 + Vue islands** and deployed to GitHub Pages.
+Relaton.org is the documentation website for the [Relaton](https://github.com/metanorma/relaton) project — a unified bibliographic data model and tooling for citing technical standards (ISO, IEC, ITU, NIST, IEEE, etc.). The site is built with **Astro 7 + Vite 8 + Tailwind CSS 4 + Vue islands** and deployed as the `relaton-www` Cloudflare Worker.
 
 ## Build and serve commands
 
@@ -75,14 +75,13 @@ All in `src/components/` (rendered as Astro islands; no VitePress `useData` — 
 
 API failures: a 503 from the API gives 503 "busy"; any other failure gives 502. Each failed subrequest logs one `{"event":"api_error",...}` line with the URL, status and body start; read them with `npx wrangler tail relaton-www`. `api.relaton.org` is a Worker on the same zone, so `wrangler.jsonc` sets `global_fetch_strictly_public` (without it, the fetch fails with Cloudflare error 1042).
 
-Record field logic (`primaryDocid`, `publisherLinks`, `recordPath`, ...) lives in `src/lib/record.ts`; `RecordExplorer.vue` and the Worker share it. GitHub Pages has no Worker, so record paths 404 there; `/records/?key=` still works.
+Record field logic (`primaryDocid`, `publisherLinks`, `recordPath`, ...) lives in `src/lib/record.ts`; `RecordExplorer.vue` and the Worker share it.
 
 ## CI/CD
 
-Three GitHub Actions workflows:
-- **build_deploy.yml** — `npm ci && npm run build`, uploads `dist/`, deploys to GitHub Pages on push to `main`
+Two GitHub Actions workflows (there is no GitHub Pages deploy, #124):
 - **deploy_workers.yml** — `npm ci && npm test && npm run build`, then `wrangler deploy` (assets + `worker/`) on push to `main` and on `repository_dispatch`
-- **links.yml** — builds, serves `astro preview`, runs lychee link checker on `dist/**/*.html`
+- **links.yml** — the pull request check: `npm ci && npm test && npm run build`, serves `astro preview`, runs lychee link checker on `dist/**/*.html`
 
 ## Adding a new Relaton flavor
 
