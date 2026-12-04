@@ -2,7 +2,7 @@
   <div class="relgraph">
     <p v-if="loading" class="relgraph-note">Loading graph…</p>
     <p v-else-if="error" class="relgraph-note">{{ error }}</p>
-    <p v-else-if="nodes.length === 0" class="relgraph-note">
+    <p v-else-if="isEmpty" class="relgraph-note">
       No relations stored for this document yet.
     </p>
     <template v-else>
@@ -30,8 +30,8 @@
         </g>
       </svg>
       <p class="relgraph-note relgraph-note--legend">
-        {{ nodes.length }} related documents · {{ externals.length }} external references ·
-        click a node to open it
+        {{ nodes.length }} related documents · {{ externals.length }} external references<template v-if="nodes.length > 0">
+        · click a node to open it</template>
       </p>
     </template>
   </div>
@@ -39,34 +39,28 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import {
+  LoadSequence,
+  fetchRelationGraph,
+  graphFailureMessage,
+  isGraphEmpty,
+  type GraphEdge,
+  type GraphNode,
+} from "../lib/graph";
 
 const props = defineProps<{ docKey: string; depth?: number }>();
 const emit = defineEmits<{ open: [key: string] }>();
-
-const API = "https://api.relaton.org/v3";
-
-interface GraphNode {
-  key: string;
-  docid?: string;
-  title?: string | null;
-  year?: number | null;
-}
-interface GraphEdge {
-  from: string;
-  type: string;
-  to: string;
-}
-interface GraphResponse {
-  nodes?: GraphNode[];
-  edges?: GraphEdge[];
-  external?: string[];
-}
 
 const loading = ref(false);
 const error = ref("");
 const nodes = ref<GraphNode[]>([]);
 const edges = ref<GraphEdge[]>([]);
 const externals = ref<string[]>([]);
+const loads = new LoadSequence();
+
+const isEmpty = computed(() =>
+  isGraphEmpty({ nodes: nodes.value, edges: edges.value, externals: externals.value }),
+);
 
 const W = 640;
 const CX = W / 2;
@@ -179,26 +173,22 @@ const edgeViews = computed(() => {
 });
 
 async function load(key: string) {
+  const isCurrent = loads.begin();
   loading.value = true;
   error.value = "";
   nodes.value = [];
   edges.value = [];
   externals.value = [];
-  try {
-    const res = await fetch(
-      `${API}/documents/${encodeURIComponent(key)}/graph?depth=${props.depth ?? 1}`,
-      { headers: { accept: "application/json" } },
-    );
-    if (!res.ok) throw new Error(`graph unavailable (HTTP ${res.status})`);
-    const body = (await res.json()) as GraphResponse;
-    nodes.value = (body.nodes ?? []).filter((n) => n.key !== key);
-    edges.value = body.edges ?? [];
-    externals.value = body.external ?? [];
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : "graph unavailable";
-  } finally {
-    loading.value = false;
+  const outcome = await fetchRelationGraph(key, props.depth ?? 1, (url, init) => fetch(url, init));
+  if (!isCurrent()) return;
+  if (outcome.status === "ok") {
+    nodes.value = outcome.graph.nodes;
+    edges.value = outcome.graph.edges;
+    externals.value = outcome.graph.externals;
+  } else {
+    error.value = graphFailureMessage(outcome.status);
   }
+  loading.value = false;
 }
 
 watch(() => props.docKey, (k) => k && load(k), { immediate: true });
