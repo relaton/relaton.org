@@ -11,7 +11,13 @@
         @keyup.enter="searchNow"
       />
       <p v-if="searching" class="search-note">Searching…</p>
-      <p v-else-if="query && !searching && results.length === 0" class="search-note">
+      <p v-else-if="isSearchCurrent && searchStatus === 'busy'" class="search-note">
+        The Relaton API is busy. Retry shortly.
+      </p>
+      <p v-else-if="isSearchCurrent && searchStatus === 'failed'" class="search-note">
+        The Relaton API did not answer. Retry shortly.
+      </p>
+      <p v-else-if="isSearchCurrent && query.trim() && results.length === 0" class="search-note">
         No documents match “{{ query }}”. Try a looser fragment or an identifier.
       </p>
       <ul v-if="results.length > 0" class="result-list">
@@ -134,6 +140,7 @@ import {
   statusOf,
   titleOf,
 } from "../lib/record";
+import { searchRecords, type SearchHit, type SearchStatus } from "../lib/search";
 
 const API = "https://api.relaton.org/v3";
 
@@ -141,7 +148,10 @@ const styles = ["iso690", "chicago", "apa", "mla", "bibtex", "ris", "csl-json"] 
 
 const query = ref("");
 const searching = ref(false);
-const results = ref<{ key: string; docid: string; title: string | null; flavor: string; year: number | null }[]>([]);
+const results = ref<SearchHit[]>([]);
+const searchStatus = ref<SearchStatus>("ok");
+const searchedQuery = ref("");
+const isSearchCurrent = computed(() => searchedQuery.value === query.value.trim());
 const selectedKey = ref<string | null>(null);
 const record = ref<Record<string, unknown> | null>(null);
 const timeline = ref<{ type: string; direction: string; key: string; docid: string | null; year: number | null; title: string | null }[]>([]);
@@ -152,43 +162,30 @@ const copied = ref(false);
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let citationToken = 0;
-
-interface SearchResult {
-  key: string;
-  docid?: string;
-  title?: string | null;
-  flavor?: string;
-  year?: number | null;
-}
+let searchToken = 0;
 
 interface CiteEnvelope {
   citation?: string;
 }
 
 async function searchNow() {
-  const q = query.value.trim();
-  if (!q) {
+  clearTimeout(searchTimer);
+  const token = ++searchToken;
+  searchedQuery.value = "";
+  if (!query.value.trim()) {
     results.value = [];
+    searchStatus.value = "ok";
+    searching.value = false;
     return;
   }
   searching.value = true;
-  try {
-    const res = await fetch(`${API}/documents?q=${encodeURIComponent(q)}&limit=10`, {
-      headers: { accept: "application/json" },
-    });
-    const body = (await res.json()) as { items?: SearchResult[] };
-    results.value = (body.items ?? []).map((i) => ({
-      key: i.key,
-      docid: i.docid ?? i.key,
-      title: i.title ?? null,
-      flavor: i.flavor ?? "",
-      year: i.year ?? null,
-    }));
-  } catch {
-    results.value = [];
-  } finally {
-    searching.value = false;
-  }
+  const searched = query.value.trim();
+  const outcome = await searchRecords(searched, (url, init) => fetch(url, init));
+  if (token !== searchToken) return;
+  searchedQuery.value = searched;
+  results.value = outcome.hits;
+  searchStatus.value = outcome.status;
+  searching.value = false;
 }
 
 function onQueryInput() {
