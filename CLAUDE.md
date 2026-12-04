@@ -79,6 +79,8 @@ Record field logic (`primaryDocid`, `publisherLinks`, `recordPath`, ...) lives i
 
 The Record Explorer search (`src/lib/search.ts`) sends a query that contains a digit to `/v3/resolve` first (ranked identifier candidates), then fills up to 10 hits from `/v3/documents` `items` and `fuzzy_hits`. `/v3/documents` alone sorts by key, so `ISO 9001` would not appear. Queries without a digit skip `/v3/resolve`, because a failed parse there is logged as a grammar miss. A 503 with no hits shows "busy"; another failure shows "did not answer".
 
+The Explorer relation graph (`RelationGraph.vue`) uses `src/lib/graph.ts`: `fetchRelationGraph` reads `/v3/documents/{key}/graph`, and `isGraphEmpty` is true only when nodes, externals and edges are all empty. Unresolved targets (`external`) show as dashed nodes that you cannot click. `LoadSequence` ignores a response when a newer load started. The 503 and failure messages are the same as in the search.
+
 ## CI/CD
 
 Two GitHub Actions workflows (there is no GitHub Pages deploy, #124):
