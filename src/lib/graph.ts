@@ -170,6 +170,15 @@ export function graphViewBox(boxes: LabelBox[], padding: number): ViewBox {
   };
 }
 
+export interface DisplaySize {
+  width: number;
+  minWidth: number;
+}
+
+export function graphDisplaySize(box: ViewBox, minScale: number): DisplaySize {
+  return { width: box.width, minWidth: Math.ceil(box.width * minScale) };
+}
+
 export class LoadSequence {
   private latest = 0;
 

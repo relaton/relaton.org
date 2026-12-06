@@ -3,6 +3,7 @@ import {
   LoadSequence,
   estimateLabelWidth,
   fetchRelationGraph,
+  graphDisplaySize,
   graphViewBox,
   mergeEdges,
   graphFailureMessage,
@@ -220,5 +221,25 @@ describe("graphViewBox", () => {
     expect(box.width).toBeCloseTo(40 + 16);
     expect(box.y).toBeLessThan(100 - 10);
     expect(box.y + box.height).toBeGreaterThan(100);
+  });
+});
+
+describe("graphDisplaySize", () => {
+  const box = { x: -10, y: -20, width: 400, height: 300 };
+
+  it("keeps the natural width of the view box", () => {
+    expect(graphDisplaySize(box, 0.75).width).toBe(400);
+  });
+
+  it("sets the minimum width from the minimum scale", () => {
+    expect(graphDisplaySize(box, 0.75).minWidth).toBe(300);
+  });
+
+  it("rounds the minimum width up", () => {
+    expect(graphDisplaySize({ ...box, width: 401 }, 0.75).minWidth).toBe(301);
+  });
+
+  it("gives the natural width as the minimum at scale 1", () => {
+    expect(graphDisplaySize(box, 1)).toEqual({ width: 400, minWidth: 400 });
   });
 });
