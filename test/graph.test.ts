@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   LoadSequence,
+  estimateLabelWidth,
   fetchRelationGraph,
+  graphViewBox,
+  mergeEdges,
   graphFailureMessage,
   isGraphEmpty,
 } from "../src/lib/graph";
@@ -120,5 +123,102 @@ describe("LoadSequence", () => {
     const isSecondCurrent = sequence.begin();
     expect(isFirstCurrent()).toBe(false);
     expect(isSecondCurrent()).toBe(true);
+  });
+});
+
+describe("mergeEdges", () => {
+  const root = "ISO 9001:2015";
+
+  it("draws one edge for a relation and its inverse, labelled from the root", () => {
+    const merged = mergeEdges(
+      [
+        { from: root, type: "updatedBy", to: "ISO 9001:2015/Amd 1:2024" },
+        { from: "ISO 9001:2015/Amd 1:2024", type: "updates", to: root },
+      ],
+      root,
+    );
+    expect(merged).toEqual([
+      { from: root, to: "ISO 9001:2015/Amd 1:2024", types: ["updatedBy"], label: "updatedBy" },
+    ]);
+  });
+
+  it("uses the root side even when the inverse edge comes first", () => {
+    const merged = mergeEdges(
+      [
+        { from: "ISO 9001:2026", type: "obsoletes", to: root },
+        { from: root, type: "obsoletedBy", to: "ISO 9001:2026" },
+      ],
+      root,
+    );
+    expect(merged).toEqual([
+      { from: root, to: "ISO 9001:2026", types: ["obsoletedBy"], label: "obsoletedBy" },
+    ]);
+  });
+
+  it("joins different types from the root and removes duplicates", () => {
+    const merged = mergeEdges(
+      [
+        { from: root, type: "updates", to: "B" },
+        { from: root, type: "updates", to: "B" },
+        { from: root, type: "obsoletes", to: "B" },
+      ],
+      root,
+    );
+    expect(merged).toEqual([{ from: root, to: "B", types: ["updates", "obsoletes"], label: "updates · obsoletes" }]);
+  });
+
+  it("uses the first source for a pair that does not touch the root", () => {
+    const merged = mergeEdges(
+      [
+        { from: "B", type: "updates", to: "C" },
+        { from: "C", type: "updatedBy", to: "B" },
+      ],
+      root,
+    );
+    expect(merged).toEqual([{ from: "B", to: "C", types: ["updates"], label: "updates" }]);
+  });
+
+  it("keeps an edge that has no inverse", () => {
+    const merged = mergeEdges([{ from: "B", type: "cites", to: root }], root);
+    expect(merged).toEqual([{ from: "B", to: root, types: ["cites"], label: "cites" }]);
+  });
+});
+
+describe("graphViewBox", () => {
+  const label = "ISO 9001:2015/Amd 1:2024";
+  const width = estimateLabelWidth(label, 10.5);
+
+  it("estimates a wider box for a longer label", () => {
+    expect(width).toBeGreaterThan(estimateLabelWidth("ISO 9001", 10.5));
+    expect(width).toBeCloseTo(label.length * 10.5 * 0.6);
+  });
+
+  it("extends to the left for an end-anchored label", () => {
+    const box = graphViewBox([{ x: 85, y: 200, width, height: 10.5, anchor: "end" }], 0);
+    expect(box.x).toBeCloseTo(85 - width);
+    expect(box.width).toBeCloseTo(width);
+  });
+
+  it("extends to the right for a start-anchored label", () => {
+    const box = graphViewBox(
+      [
+        { x: 0, y: 0, width: 0, height: 0, anchor: "middle" },
+        { x: 600, y: 200, width, height: 10.5, anchor: "start" },
+      ],
+      0,
+    );
+    expect(box.x + box.width).toBeGreaterThan(640);
+  });
+
+  it("returns a finite padding box when there is no label", () => {
+    expect(graphViewBox([], 8)).toEqual({ x: -8, y: -8, width: 16, height: 16 });
+  });
+
+  it("centres a middle-anchored label and adds the padding on all sides", () => {
+    const box = graphViewBox([{ x: 320, y: 100, width: 40, height: 10, anchor: "middle" }], 8);
+    expect(box.x).toBeCloseTo(320 - 20 - 8);
+    expect(box.width).toBeCloseTo(40 + 16);
+    expect(box.y).toBeLessThan(100 - 10);
+    expect(box.y + box.height).toBeGreaterThan(100);
   });
 });

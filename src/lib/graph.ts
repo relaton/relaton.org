@@ -93,6 +93,83 @@ export function graphFailureMessage(status: Exclude<GraphStatus, "ok">): string 
   return status === "busy" ? BUSY_MESSAGE : NO_ANSWER_MESSAGE;
 }
 
+export interface MergedEdge {
+  from: string;
+  to: string;
+  types: string[];
+  label: string;
+}
+
+const EDGE_TYPE_SEPARATOR = " · ";
+
+export function edgePairKey(first: string, second: string): string {
+  return first < second ? `${first}\u0000${second}` : `${second}\u0000${first}`;
+}
+
+function preferredSource(group: GraphEdge[], rootKey: string): string {
+  return group.some((edge) => edge.from === rootKey) ? rootKey : group[0].from;
+}
+
+export function mergeEdges(edges: GraphEdge[], rootKey: string): MergedEdge[] {
+  const groups = new Map<string, GraphEdge[]>();
+  for (const edge of edges) {
+    const key = edgePairKey(edge.from, edge.to);
+    groups.set(key, [...(groups.get(key) ?? []), edge]);
+  }
+  return [...groups.values()].map((group) => {
+    const source = preferredSource(group, rootKey);
+    const sourceEdges = group.filter((edge) => edge.from === source);
+    const types = [...new Set(sourceEdges.map((edge) => edge.type))];
+    return { from: source, to: sourceEdges[0].to, types, label: types.join(EDGE_TYPE_SEPARATOR) };
+  });
+}
+
+export type TextAnchor = "start" | "middle" | "end";
+
+export interface LabelBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  anchor: TextAnchor;
+}
+
+export interface ViewBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const CHARACTER_WIDTH_RATIO = 0.6;
+const DESCENDER_RATIO = 0.3;
+
+export function estimateLabelWidth(text: string, fontSize: number): number {
+  return text.length * fontSize * CHARACTER_WIDTH_RATIO;
+}
+
+function leftEdge(box: LabelBox): number {
+  if (box.anchor === "start") return box.x;
+  if (box.anchor === "end") return box.x - box.width;
+  return box.x - box.width / 2;
+}
+
+export function graphViewBox(boxes: LabelBox[], padding: number): ViewBox {
+  if (boxes.length === 0) return { x: -padding, y: -padding, width: 2 * padding, height: 2 * padding };
+  const lefts = boxes.map(leftEdge);
+  const rights = boxes.map((box, index) => lefts[index] + box.width);
+  const tops = boxes.map((box) => box.y - box.height);
+  const bottoms = boxes.map((box) => box.y + box.height * DESCENDER_RATIO);
+  const minX = Math.min(...lefts);
+  const minY = Math.min(...tops);
+  return {
+    x: minX - padding,
+    y: minY - padding,
+    width: Math.max(...rights) - minX + 2 * padding,
+    height: Math.max(...bottoms) - minY + 2 * padding,
+  };
+}
+
 export class LoadSequence {
   private latest = 0;
 
