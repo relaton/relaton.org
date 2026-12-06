@@ -6,29 +6,38 @@
       No relations stored for this document yet.
     </p>
     <template v-else>
-      <svg :viewBox="viewBox" class="relgraph-svg" role="img" aria-label="Relation graph">
-        <g v-for="e in edgeViews" :key="e.key">
-          <line
-            :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2"
-            :class="['relgraph-edge', { 'relgraph-edge--dashed': e.dashed }]"
-          />
-          <text :x="e.mx" :y="e.my" class="relgraph-edge-label">{{ e.label }}</text>
-        </g>
-        <g
-          v-for="n in nodeViews"
-          :key="n.key"
-          :class="{ 'relgraph-node--clickable': n.clickable }"
-          @click="n.clickable && $emit('open', n.key)"
+      <div class="relgraph-scroll">
+        <svg
+          :viewBox="viewBoxAttribute"
+          :width="displaySize.width"
+          :style="{ minWidth: `${displaySize.minWidth}px` }"
+          class="relgraph-svg"
+          role="img"
+          aria-label="Relation graph"
         >
-          <circle :cx="n.x" :cy="n.y" :r="dotRadius(n.root)" :class="['relgraph-dot', { 'relgraph-dot--root': n.root, 'relgraph-dot--external': n.external }]" />
-          <text :x="n.x" :y="labelY(n)" :text-anchor="n.anchor" :class="['relgraph-label', { 'relgraph-label--root': n.root }]">
-            {{ n.label }}
-          </text>
-          <text v-if="n.sublabel" :x="n.x" :y="sublabelY(n)" :text-anchor="n.anchor" class="relgraph-sublabel">
-            {{ n.sublabel }}
-          </text>
-        </g>
-      </svg>
+          <g v-for="e in edgeViews" :key="e.key">
+            <line
+              :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2"
+              :class="['relgraph-edge', { 'relgraph-edge--dashed': e.dashed }]"
+            />
+            <text :x="e.mx" :y="e.my" class="relgraph-edge-label">{{ e.label }}</text>
+          </g>
+          <g
+            v-for="n in nodeViews"
+            :key="n.key"
+            :class="{ 'relgraph-node--clickable': n.clickable }"
+            @click="n.clickable && $emit('open', n.key)"
+          >
+            <circle :cx="n.x" :cy="n.y" :r="dotRadius(n.root)" :class="['relgraph-dot', { 'relgraph-dot--root': n.root, 'relgraph-dot--external': n.external }]" />
+            <text :x="n.x" :y="labelY(n)" :text-anchor="n.anchor" :class="['relgraph-label', { 'relgraph-label--root': n.root }]">
+              {{ n.label }}
+            </text>
+            <text v-if="n.sublabel" :x="n.x" :y="sublabelY(n)" :text-anchor="n.anchor" class="relgraph-sublabel">
+              {{ n.sublabel }}
+            </text>
+          </g>
+        </svg>
+      </div>
       <p class="relgraph-note relgraph-note--legend">
         {{ nodes.length }} related documents · {{ externals.length }} external references<template v-if="nodes.length > 0">
         · click a node to open it</template>
@@ -43,6 +52,7 @@ import {
   LoadSequence,
   estimateLabelWidth,
   fetchRelationGraph,
+  graphDisplaySize,
   graphFailureMessage,
   graphViewBox,
   isGraphEmpty,
@@ -81,6 +91,7 @@ const ROOT_LABEL_FONT_SIZE = 11.5;
 const ROOT_LABEL_WIDTH_FACTOR = 1.08;
 const SUBLABEL_FONT_SIZE = 9.5;
 const EDGE_LABEL_FONT_SIZE = 9;
+const MIN_DISPLAY_SCALE = 0.75;
 
 const rootPos = { x: CX, y: CY };
 
@@ -232,9 +243,15 @@ const viewBox = computed(() => {
       anchor: "middle",
     });
   }
-  const box = graphViewBox(boxes, VIEW_PADDING);
+  return graphViewBox(boxes, VIEW_PADDING);
+});
+
+const viewBoxAttribute = computed(() => {
+  const box = viewBox.value;
   return `${box.x} ${box.y} ${box.width} ${box.height}`;
 });
+
+const displaySize = computed(() => graphDisplaySize(viewBox.value, MIN_DISPLAY_SCALE));
 
 async function load(key: string) {
   const isCurrent = loads.begin();
@@ -259,9 +276,15 @@ watch(() => props.docKey, (k) => k && load(k), { immediate: true });
 </script>
 
 <style scoped>
+.relgraph-scroll {
+  overflow-x: auto;
+  contain: inline-size;
+}
 .relgraph-svg {
-  width: 100%;
+  display: block;
+  max-width: 100%;
   height: auto;
+  margin: 0 auto;
 }
 .relgraph-note {
   color: var(--vp-c-text-2);
