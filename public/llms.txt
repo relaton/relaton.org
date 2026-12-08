@@ -11,8 +11,9 @@ The open bibliographic index for standards and technical documents — ISO, IEC,
 ## Machine access (all public, no auth, CORS open)
 
 - **REST v3**: https://api.relaton.org/api — OpenAPI-served endpoints:
-  - `GET https://api.relaton.org/v3/documents?q=<query>&flavor=<flavor>&year=<year>&limit=<n>` — search titles and identifiers
-  - `GET https://api.relaton.org/v3/resolve?q=<identifier>` — parse any identifier string (e.g. `ISO 9001:2015`) into components plus ranked canonical candidates
+  - `GET https://api.relaton.org/v3/resolve?q=<identifier>` — for identifiers: parse any identifier string (e.g. `ISO 9001`, `ISO 9001:2015`) into components plus ranked canonical candidates (for an undated identifier, all its editions). Use this first when the query contains a document number.
+  - `GET https://api.relaton.org/v3/search?q=<text>&flavor=<flavor>&limit=<n>` — for free text: relevance-ranked documents (e.g. `quality management`)
+  - `GET https://api.relaton.org/v3/documents?q=<fragment>&flavor=<flavor>&limit=<n>` — a filtered listing in key order (substring match on titles and identifiers, not ranked); use it to page through a flavor, not to find one document
   - `GET https://api.relaton.org/v3/documents/{key}` — the full record (json/xml/yaml)
   - `GET https://api.relaton.org/v3/documents/{key}/graph?depth=<1-4>` — the relation graph around a document
   - `GET https://api.relaton.org/v3/documents/{key}/timeline` — classified, date-ordered publication-history events
@@ -35,6 +36,10 @@ The open bibliographic index for standards and technical documents — ISO, IEC,
 
 Cite a standard by its canonical corpus key (the docidentifier, e.g. `ISO 9001:2015`).
 Rendering fidelity lives in the relaton libraries (Ruby: `relaton`, TypeScript: `relaton` npm) and on the `/v3/cite` endpoint; the site's citation bar is generated from the same endpoint.
+
+## AI access
+
+AI systems may read this site and the API to answer questions and to cite records (`Content-Signal: search=yes, ai-input=yes, ai-train=no, use=reference` in https://www.relaton.org/robots.txt). Training on the content is not permitted.
 
 ## Licensing
 
