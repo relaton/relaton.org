@@ -81,6 +81,10 @@ The Record Explorer search (`src/lib/search.ts`) sends a query that contains a d
 
 The Explorer relation graph (`RelationGraph.vue`) uses `src/lib/graph.ts`: `fetchRelationGraph` reads `/v3/documents/{key}/graph`, and `isGraphEmpty` is true only when nodes, externals and edges are all empty. Unresolved targets (`external`) show as dashed nodes that you cannot click. `LoadSequence` ignores a response when a newer load started. The API sends a relation and its inverse (`updates` / `updatedBy`); `mergeEdges` draws one line for each node pair, with the label from the root side. The SVG `viewBox` comes from `graphViewBox` over the estimated label boxes, so long docids do not touch the border. The SVG shows at its natural size (`graphDisplaySize`: 1 viewBox unit = 1 CSS px, capped at the container width). It does not shrink below 75 %; a narrower screen scrolls the graph horizontally. The 503 and failure messages are the same as in the search.
 
+## AI access policy
+
+`public/robots.txt` holds the AI policy: `Content-Signal: search=yes, ai-input=yes, ai-train=no, use=reference`, plus `Disallow: /` for the crawler list taken from the former Cloudflare managed robots.txt. The Cloudflare managed robots.txt must stay off for the zone, or it adds its own block on top. AI Crawl Control in the dashboard enforces the same policy at the edge (retrieval agents allowed, training crawlers blocked). `test/robots.test.ts` checks the file.
+
 ## CI/CD
 
 Two GitHub Actions workflows (there is no GitHub Pages deploy, #124):
