@@ -12,8 +12,8 @@ The open bibliographic index for standards and technical documents — ISO, IEC,
 
 - **REST v3**: https://api.relaton.org/api — OpenAPI-served endpoints:
   - `GET https://api.relaton.org/v3/resolve?q=<identifier>` — for identifiers: parse any identifier string (e.g. `ISO 9001`, `ISO 9001:2015`) into components plus ranked canonical candidates (for an undated identifier, all its editions). Use this first when the query contains a document number.
-  - `GET https://api.relaton.org/v3/search?q=<text>&flavor=<flavor>&limit=<n>` — for free text: relevance-ranked documents (e.g. `quality management`)
-  - `GET https://api.relaton.org/v3/documents?q=<fragment>&flavor=<flavor>&limit=<n>` — a filtered listing in key order (substring match on titles and identifiers, not ranked); use it to page through a flavor, not to find one document
+  - `GET https://api.relaton.org/v3/search?q=<text>&flavor=<flavor>&year=<year>&limit=<n>` — for free text: relevance-ranked documents, optionally filtered by publication year (e.g. `GET https://api.relaton.org/v3/search?q=quality%20management&flavor=iso&year=2015`)
+  - `GET https://api.relaton.org/v3/documents?q=<fragment>&flavor=<flavor>&year=<year>&limit=<n>` — a filtered listing in key order (substring match on titles and identifiers, not ranked; `year` filters by publication year, e.g. `GET https://api.relaton.org/v3/documents?flavor=iso&year=2015`); use it to page through a flavor, not to find one document
   - `GET https://api.relaton.org/v3/documents/{key}` — the full record (json/xml/yaml)
   - `GET https://api.relaton.org/v3/documents/{key}/graph?depth=<1-4>` — the relation graph around a document
   - `GET https://api.relaton.org/v3/documents/{key}/timeline` — classified, date-ordered publication-history events
