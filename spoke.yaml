@@ -1,0 +1,5 @@
+id: relaton
+name: Relaton
+base: https://www.relaton.org
+contentDir: src/pages/blog
+outDir: dist/news-data
