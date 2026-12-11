@@ -106,6 +106,9 @@ const isActive = (link: string) =>
           )
         )}
         <div class="nav-actions">
+          <button class="nav-icon" aria-label="Search" title="Search (Ctrl/Cmd+K)" data-search-open>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+          </button>
           <a href="https://github.com/relaton" target="_blank" rel="noopener noreferrer" class="nav-icon" aria-label="GitHub">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.164 6.839 9.49.5.09.682-.218.682-.484 0-.236-.009-.866-.013-1.7-2.782.603-3.369-1.342-3.369-1.342-.454-1.155-1.11-1.462-1.11-1.462-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.831.092-.646.35-1.086.636-1.336-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0112 6.836c.85.004 1.705.114 2.504.336 1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .269.18.579.688.481C19.138 20.161 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>
           </a>
@@ -119,6 +122,25 @@ const isActive = (link: string) =>
   </header>
 
   <slot />
+
+  <div class="search-modal" data-search-modal hidden>
+    <div class="search-backdrop" data-search-close></div>
+    <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search this site" data-search-dialog>
+      <button class="search-close" type="button" aria-label="Close search" title="Close" data-search-close>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div id="pagefind-search"></div>
+      <p class="search-unavailable" data-search-unavailable hidden>
+        The search index is generated at build time. Run <code>npm run build</code> and open the site with
+        <code>npm run preview</code> to search locally.
+      </p>
+      <p class="search-hint">Press <kbd>Esc</kbd> to close · <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> to open</p>
+    </div>
+  </div>
+
+  <script>
+    import "../scripts/site-chrome";
+  </script>
 
   <script is:inline>
     (function () {
@@ -276,6 +298,81 @@ const isActive = (link: string) =>
     color: var(--vp-c-text-2);
     cursor: pointer;
     border-radius: 8px;
+  }
+
+  .search-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 10vh 16px 16px;
+  }
+  .search-modal[hidden] { display: none; }
+  .search-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(9, 13, 17, 0.55);
+    backdrop-filter: blur(2px);
+  }
+  .search-dialog {
+    position: relative;
+    width: min(640px, 100%);
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: 16px 16px 8px;
+    background: var(--vp-c-bg-elv);
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 14px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+  }
+  .search-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: var(--vp-c-text-2);
+    cursor: pointer;
+  }
+  .search-close:hover { background: var(--vp-c-bg-mute); color: var(--vp-c-text-1); }
+  .search-dialog :global(#pagefind-search) { padding-right: 28px; }
+  .search-unavailable {
+    margin: 12px 4px 4px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--vp-c-text-2);
+  }
+  .search-unavailable code {
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.9em;
+    background: var(--vp-c-bg-mute);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .search-hint {
+    margin: 10px 4px 4px;
+    padding-top: 10px;
+    border-top: 1px solid var(--vp-c-divider);
+    font-size: 12px;
+    color: var(--vp-c-text-3);
+  }
+  .search-hint kbd {
+    font-family: var(--vp-font-family-mono);
+    font-size: 11px;
+    padding: 1px 5px;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 4px;
+    background: var(--vp-c-bg-soft);
   }
 
   @media (max-width: 960px) {

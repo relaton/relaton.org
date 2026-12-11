@@ -50,7 +50,7 @@
     </section>
 
     <section v-if="renderedContent" class="sp-section">
-      <div class="rendered-content" v-html="renderedContent"></div>
+      <div class="rendered-content" data-pagefind-body data-code-copy v-html="renderedContent"></div>
     </section>
 
     <section class="sp-section">
@@ -86,6 +86,10 @@
         </div>
       </a>
     </section>
+
+    <p v-if="lastUpdated" class="sp-last-updated">
+      Updated at <time :datetime="lastUpdated.iso">{{ lastUpdated.label }}</time>
+    </p>
   </div>
   <div v-else class="sp-not-found">
     <p>Software gem not found.</p>
@@ -98,7 +102,11 @@ import { ref, computed } from 'vue'
 import type { SoftwareGem } from '../data/types'
 import { flavors } from '../data/flavors'
 
-const props = defineProps<{ gem: SoftwareGem; content?: string }>()
+const props = defineProps<{
+  gem: SoftwareGem
+  content?: string
+  lastUpdated?: { iso: string; label: string } | null
+}>()
 
 const rubygemsUrl = computed(() => `https://rubygems.org/gems/${props.gem?.name}`)
 
@@ -383,5 +391,12 @@ async function copy(text: string) {
   color: var(--vp-c-brand-1);
   text-decoration: none;
   font-weight: 500;
+}
+
+.sp-last-updated {
+  margin: 32px 0 0;
+  text-align: right;
+  font-size: 13px;
+  color: var(--vp-c-text-3);
 }
 </style>
