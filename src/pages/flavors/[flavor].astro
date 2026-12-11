@@ -2,6 +2,7 @@
 import Page from "../../layouts/Page.astro";
 import FlavorPage from "../../components/FlavorPage.vue";
 import { flavors } from "../../data/flavors";
+import { formatLastUpdated, lastUpdatedFor } from "../../lib/last-updated";
 import { marked } from "marked";
 import fs from "node:fs";
 import path from "node:path";
@@ -11,6 +12,9 @@ export function getStaticPaths() {
 }
 
 const { flavor } = Astro.props;
+
+const updatedIso = lastUpdatedFor(`/flavors/${flavor.id}`);
+const lastUpdated = updatedIso ? { iso: updatedIso, label: formatLastUpdated(updatedIso) } : null;
 
 let content = "";
 try {
@@ -24,5 +28,5 @@ try {
 ---
 
 <Page frontmatter={{ title: `${flavor.label} — Relaton`, description: flavor.fullName }}>
-  <FlavorPage client:load flavor={flavor} content={content} />
+  <FlavorPage client:load flavor={flavor} content={content} lastUpdated={lastUpdated} />
 </Page>

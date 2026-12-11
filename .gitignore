@@ -15,6 +15,7 @@ dist
 .wrangler/
 .vitepress/dist
 .vitepress/cache
+src/data/generated/
 
 public/logos/.vitepress/
 TODO*

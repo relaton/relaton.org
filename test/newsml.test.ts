@@ -33,7 +33,7 @@ function snapshotTree(dir: string): Map<string, Buffer> {
 describe("NewsML-G2 spoke feed", () => {
   beforeAll(() => {
     execSync("npm run build", { cwd: ROOT, stdio: "pipe" });
-  }, 120_000);
+  }, 240_000);
 
   it("passes newsmlg2 validateOutput", () => {
     expect(validateOutput(OUT_DIR)).toEqual([]);

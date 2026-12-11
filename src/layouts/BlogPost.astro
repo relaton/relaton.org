@@ -1,20 +1,28 @@
 ---
 import Page from "./Page.astro";
 import BlogByline from "../components/BlogByline.vue";
+import { formatLastUpdated, lastUpdatedFor } from "../lib/last-updated";
 
 interface Props {
   frontmatter?: { title?: string; description?: string; authors?: string[]; date?: string };
 }
 
 const { frontmatter } = Astro.props;
+const lastUpdatedIso = lastUpdatedFor(Astro.url.pathname);
+const lastUpdatedLabel = lastUpdatedIso ? formatLastUpdated(lastUpdatedIso) : null;
 ---
 
 <Page frontmatter={frontmatter}>
   <article class="blog-post">
     <BlogByline authors={frontmatter?.authors} date={frontmatter?.date} />
-    <div class="prose prose-relaton dark:prose-invert max-w-none">
+    <div class="prose prose-relaton dark:prose-invert max-w-none" data-pagefind-body data-code-copy>
       <slot />
     </div>
+    {lastUpdatedIso && (
+      <p class="last-updated">
+        Updated at <time datetime={lastUpdatedIso}>{lastUpdatedLabel}</time>
+      </p>
+    )}
   </article>
 </Page>
 
@@ -22,5 +30,13 @@ const { frontmatter } = Astro.props;
   .blog-post {
     max-width: 780px;
     margin: 0 auto;
+  }
+  .last-updated {
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 1px solid var(--vp-c-divider);
+    text-align: right;
+    font-size: 13px;
+    color: var(--vp-c-text-3);
   }
 </style>

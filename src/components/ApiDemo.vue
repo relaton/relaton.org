@@ -54,7 +54,7 @@
         <span>Response</span>
         <button class="copy-btn" @click="copyResult">Copy</button>
       </div>
-      <pre class="result-pre"><code>{{ result }}</code></pre>
+      <pre class="result-pre" data-copy-owned><code>{{ result }}</code></pre>
     </div>
 
     <div v-if="apiUrl" class="api-url">

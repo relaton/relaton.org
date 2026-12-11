@@ -2,6 +2,7 @@
 import Page from "../../layouts/Page.astro";
 import SoftwarePage from "../../components/SoftwarePage.vue";
 import { gems } from "../../data/software";
+import { formatLastUpdated, lastUpdatedFor } from "../../lib/last-updated";
 import { marked } from "marked";
 import fs from "node:fs";
 import path from "node:path";
@@ -11,6 +12,9 @@ export function getStaticPaths() {
 }
 
 const { gem } = Astro.props;
+
+const updatedIso = lastUpdatedFor(`/software/${gem.id}`);
+const lastUpdated = updatedIso ? { iso: updatedIso, label: formatLastUpdated(updatedIso) } : null;
 
 let content = "";
 try {
@@ -24,5 +28,5 @@ try {
 ---
 
 <Page frontmatter={{ title: `${gem.displayName} — Relaton`, description: gem.description }}>
-  <SoftwarePage client:load gem={gem} content={content} />
+  <SoftwarePage client:load gem={gem} content={content} lastUpdated={lastUpdated} />
 </Page>
