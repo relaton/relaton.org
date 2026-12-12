@@ -19,3 +19,7 @@ https://doi.org/10.24035/ijit.14.2018.001
 http://dx.doi.org/10.3334/ORNLDAAC/1321
 https://www.relaton.org/records/
 https://www.relaton.org/status/
+https://api.relaton.org/
+https://api.relaton.org/v3/flavors
+https://data.relaton.org/manifest.json
+# relaton services temporarily returning 5xx (2026-12-12) — revisit when they recover
