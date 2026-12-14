@@ -6,7 +6,8 @@
     "dev": "node scripts/git-last-updated.mjs && astro dev",
     "build": "node scripts/git-last-updated.mjs && astro build && node scripts/emit-newsml.mjs && pagefind --site dist",
     "preview": "astro preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:conformance": "node scripts/site-conformance-check.mjs"
   },
   "repository": {
     "type": "git",

@@ -1,16 +1,14 @@
 ---
 import Base from "../layouts/Base.astro";
-import SiteFooter from "../components/SiteFooter.vue";
 ---
 
-<Base title="Page not found — Relaton">
+<Base title="Page not found — Relaton" canonical={false}>
   <div class="nf">
     <p class="nf-code">404</p>
     <h1>Page not found</h1>
     <p>The page you are looking for does not exist or has been moved.</p>
     <a href="/" class="nf-link">Back to home</a>
   </div>
-  <SiteFooter />
 </Base>
 
 <style>

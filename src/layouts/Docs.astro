@@ -1,6 +1,5 @@
 ---
 import Base from "./Base.astro";
-import SiteFooter from "../components/SiteFooter.vue";
 import { formatLastUpdated, lastUpdatedFor } from "../lib/last-updated";
 
 interface SidebarGroup {
@@ -164,7 +163,6 @@ const isActive = (link: string) => {
       </aside>
     )}
   </div>
-  <SiteFooter />
 </Base>
 
 <style>
