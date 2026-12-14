@@ -28,5 +28,7 @@ try {
 ---
 
 <Page frontmatter={{ title: `${flavor.label} — Relaton`, description: flavor.fullName }}>
-  <FlavorPage client:load flavor={flavor} content={content} lastUpdated={lastUpdated} />
+  <FlavorPage client:load flavor={flavor} hasContent={Boolean(content)} lastUpdated={lastUpdated}>
+    {content && <Fragment set:html={content} />}
+  </FlavorPage>
 </Page>

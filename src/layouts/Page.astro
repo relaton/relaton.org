@@ -1,6 +1,5 @@
 ---
 import Base from "./Base.astro";
-import SiteFooter from "../components/SiteFooter.vue";
 
 interface Props {
   frontmatter?: { title?: string; description?: string };
@@ -13,7 +12,6 @@ const { frontmatter } = Astro.props;
   <div class="vppage">
     <slot />
   </div>
-  <SiteFooter />
 </Base>
 
 <style>

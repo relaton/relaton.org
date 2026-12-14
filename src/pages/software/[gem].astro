@@ -28,5 +28,7 @@ try {
 ---
 
 <Page frontmatter={{ title: `${gem.displayName} — Relaton`, description: gem.description }}>
-  <SoftwarePage client:load gem={gem} content={content} lastUpdated={lastUpdated} />
+  <SoftwarePage client:load gem={gem} hasContent={Boolean(content)} lastUpdated={lastUpdated}>
+    {content && <Fragment set:html={content} />}
+  </SoftwarePage>
 </Page>

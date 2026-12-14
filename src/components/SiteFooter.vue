@@ -41,11 +41,17 @@
       </div>
 
       <div class="footer-bottom">
-        <span>An open source project by <a href="https://www.ribose.com" target="_blank" rel="noopener noreferrer">Ribose</a></span>
+        <span>An open source project of <a href="https://www.ribose.com" target="_blank" rel="noopener noreferrer">Ribose</a></span>
         <span class="footer-divider" aria-hidden="true">&middot;</span>
-        <span>Copyright &copy; {{ year }} Ribose Group Inc.</span>
+        <span>&copy; {{ year }} Ribose Group Inc.</span>
         <span class="footer-divider" aria-hidden="true">&middot;</span>
-        <span>Licensed under <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noopener noreferrer">MIT</a></span>
+        <span>Code: <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noopener noreferrer">MIT</a></span>
+        <span class="footer-divider" aria-hidden="true">&middot;</span>
+        <span>Content: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></span>
+        <span class="footer-divider" aria-hidden="true">&middot;</span>
+        <a href="/privacy/">Privacy</a>
+        <span class="footer-divider" aria-hidden="true">&middot;</span>
+        <a href="/terms/">Terms</a>
       </div>
     </div>
   </footer>

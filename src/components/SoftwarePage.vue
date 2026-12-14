@@ -49,8 +49,10 @@
       </div>
     </section>
 
-    <section v-if="renderedContent" class="sp-section">
-      <div class="rendered-content" data-pagefind-body data-code-copy v-html="renderedContent"></div>
+    <section v-if="hasContent || renderedContent" class="sp-section">
+      <div class="rendered-content" data-pagefind-body data-code-copy>
+        <slot><div v-if="renderedContent" v-html="renderedContent"></div></slot>
+      </div>
     </section>
 
     <section class="sp-section">
@@ -105,6 +107,7 @@ import { flavors } from '../data/flavors'
 const props = defineProps<{
   gem: SoftwareGem
   content?: string
+  hasContent?: boolean
   lastUpdated?: { iso: string; label: string } | null
 }>()
 
