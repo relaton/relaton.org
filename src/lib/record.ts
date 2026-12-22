@@ -140,6 +140,25 @@ export function keyFromPath(pathname: string): string | null {
   }
 }
 
+export interface ExplorerState {
+  pathname: string;
+  query: string;
+  selectedKey: string | null;
+  docid: string | null;
+}
+
+export function explorerUrl({ pathname, query, selectedKey, docid }: ExplorerState): string {
+  const isRecordPath = keyFromPath(pathname) !== null;
+  if (isRecordPath && selectedKey) return recordPath(docid ?? selectedKey);
+  const params = new URLSearchParams();
+  const trimmed = query.trim();
+  if (trimmed) params.set("q", trimmed);
+  if (selectedKey) params.set("key", selectedKey);
+  const search = params.toString();
+  const base = isRecordPath ? "/records/" : pathname;
+  return search ? `${base}?${search}` : base;
+}
+
 const REPOSITORY_NAME = /^[\w.-]+\/[\w.-]+$/;
 const FLAVOR_NAME = /^[\w-]+$/;
 const INDEX_DATE = /^(\d{4}-\d{2}-\d{2})(?:T|$)/;

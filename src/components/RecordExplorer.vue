@@ -139,8 +139,10 @@
 import { computed, onMounted, ref, watch } from "vue";
 import RelationGraph from "./RelationGraph.vue";
 import { SITE_ORIGIN } from "../lib/catalog";
+import { LoadSequence } from "../lib/graph";
 import {
   doctypeOf,
+  explorerUrl,
   flavorOf,
   indexedDate,
   keyFromPath,
@@ -176,6 +178,7 @@ const copied = ref(false);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let citationToken = 0;
 let searchToken = 0;
+const recordLoads = new LoadSequence();
 let flavorSourcesLoad: Promise<void> | undefined;
 
 interface FlavorSource {
@@ -213,10 +216,23 @@ async function searchNow() {
 function onQueryInput() {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(searchNow, 300);
+  closeRecord();
   syncUrl();
 }
 
+function closeRecord() {
+  recordLoads.begin();
+  citationToken++;
+  selectedKey.value = null;
+  record.value = null;
+  timeline.value = [];
+  citation.value = "";
+  copied.value = false;
+  document.getElementById("record-ssr")?.replaceChildren();
+}
+
 async function open(key: string) {
+  const isCurrentLoad = recordLoads.begin();
   selectedKey.value = key;
   record.value = null;
   timeline.value = [];
@@ -227,14 +243,18 @@ async function open(key: string) {
       fetch(`${API}/documents/${encodeURIComponent(key)}`, { headers: { accept: "application/json" } }),
       fetch(`${API}/documents/${encodeURIComponent(key)}/timeline`, { headers: { accept: "application/json" } }),
     ]);
+    if (!isCurrentLoad()) return;
     if (recRes.ok) {
-      record.value = (await recRes.json()) as Record<string, unknown>;
+      const body = (await recRes.json()) as Record<string, unknown>;
+      if (!isCurrentLoad()) return;
+      record.value = body;
       loadFlavorSources();
       document.getElementById("record-ssr")?.replaceChildren();
       syncUrl();
     }
     if (tlRes.ok) {
       const body = (await tlRes.json()) as { events?: typeof timeline.value };
+      if (!isCurrentLoad()) return;
       timeline.value = body.events ?? [];
     }
     loadCitation();
@@ -285,15 +305,13 @@ async function copyCitation() {
 }
 
 function syncUrl() {
-  if (keyFromPath(location.pathname) !== null && selectedKey.value) {
-    history.replaceState(null, "", recordPath(recordDocid.value ?? selectedKey.value));
-    return;
-  }
-  const params = new URLSearchParams();
-  if (query.value.trim()) params.set("q", query.value.trim());
-  if (selectedKey.value) params.set("key", selectedKey.value);
-  const qs = params.toString();
-  history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+  const url = explorerUrl({
+    pathname: location.pathname,
+    query: query.value,
+    selectedKey: selectedKey.value,
+    docid: recordDocid.value,
+  });
+  history.replaceState(null, "", url);
 }
 
 watch(style, () => loadCitation());

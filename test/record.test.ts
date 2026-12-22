@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import iso9001 from "./fixtures/iso-9001-2015.json";
 import {
   abstractOf,
+  explorerUrl,
   doctypeOf,
   flavorOf,
   indexedDate,
@@ -101,6 +102,30 @@ describe("record paths", () => {
 
   it("does not throw on a malformed escape", () => {
     expect(keyFromPath("/records/%E0%A4%A/")).toBeNull();
+  });
+});
+
+describe("explorer URL", () => {
+  it("keeps the record path while a record is open", () => {
+    expect(
+      explorerUrl({ pathname: "/records/ISO%209001/", query: "iso", selectedKey: "ISO9001", docid: "ISO 9001:2015" }),
+    ).toBe("/records/ISO%209001%3A2015/");
+  });
+
+  it("leaves the record path for the index when the record closes", () => {
+    expect(explorerUrl({ pathname: "/records/ISO%209001/", query: " iec ", selectedKey: null, docid: null })).toBe(
+      "/records/?q=iec",
+    );
+    expect(explorerUrl({ pathname: "/records/ISO%209001/", query: "", selectedKey: null, docid: null })).toBe(
+      "/records/",
+    );
+  });
+
+  it("puts the query and the key in the index search parameters", () => {
+    expect(explorerUrl({ pathname: "/records/", query: "iso 9001", selectedKey: "ISO9001", docid: "ISO 9001" })).toBe(
+      "/records/?q=iso+9001&key=ISO9001",
+    );
+    expect(explorerUrl({ pathname: "/records/", query: "", selectedKey: null, docid: null })).toBe("/records/");
   });
 });
 
