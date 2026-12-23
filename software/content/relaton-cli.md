@@ -410,7 +410,7 @@ root:
         value: 2018-10-25
 ```
 
-A Relaton YAML file describing an individual bibliographic entry is limited to metadata specific to that entry. Flavor gems have additional fields. The [Relaton YAML](https://github.com/relaton/relaton-bib/blob/master/docs/hash.adoc#yaml) illustrates the common fields supported by all flavor gems.
+A Relaton YAML file describing an individual bibliographic entry is limited to metadata specific to that entry. Flavor gems have additional fields. The [Relaton YAML](https://github.com/relaton/relaton-bib/blob/main/docs/hash.adoc#yaml) illustrates the common fields supported by all flavor gems.
 
 ## relaton xml2yaml
 
