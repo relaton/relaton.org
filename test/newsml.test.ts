@@ -64,7 +64,7 @@ describe("NewsML-G2 spoke feed", () => {
 
     expect(canonicals).toHaveLength(datedSlugs.length);
     const expectedCanonicals = datedSlugs
-      .map((slug) => `https://www.relaton.org/blog/${slug}`)
+      .map((slug) => `https://www.relaton.org/blog/${slug}/`)
       .sort();
     expect([...canonicals].sort()).toEqual(expectedCanonicals);
 
