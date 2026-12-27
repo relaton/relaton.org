@@ -39,7 +39,11 @@ publications, including:
 - **Multimedia** — audiovisual content published by IEEE.
 
 The format has been refined over many years, with the current version
-(Version 4.1, December 2022) incorporating significant enhancements.
+(Version 4.1, December 2022) incorporating significant enhancements. The gem
+is developed against IEEE Publishing Technology's *Books Metadata Description
+and XML Documentation* for that version, which is the document that defines
+the element names, their nesting and their attributes; the DTD is the
+machine-readable form of the same thing.
 
 ## DTD enhancements in December 2022
 
@@ -102,6 +106,42 @@ elements of the exchange format:
 - `IcsCodes`, `IcsCodeTerm`, `Keyword`, `KeywordSet`
 - `ConfGroup`, `Multimedia`, `MultimediaComponent`, `MultimediaCompressed`
 
+**Standards structure:**
+- `StandardBundle`, `StandardPackageSet`, `PackageMemberSet`
+- `StandardModifierSet`, `StandardRelationship`
+
+### How the model is declared
+
+The gem does not parse XML by hand. Every class is a `Lutaml::Model::Serializable`
+whose attributes are declared once, with the element names bound in an `xml`
+mapping block beside them:
+
+```ruby
+class Publication < Lutaml::Model::Serializable
+  model PubModel
+
+  attribute :title, :string
+  attribute :normtitle, :string
+  attribute :standardsfamilytitle, :string
+  attribute :publicationinfo, PublicationInfo
+  attribute :volume, Volume
+
+  xml do
+    element "publication"
+    map_element "title", to: :title, cdata: true
+    map_element "normtitle", to: :normtitle, cdata: true
+    map_element "standardsfamilytitle", to: :standardsfamilytitle
+    map_element "publicationinfo", to: :publicationinfo
+    map_element "volume", to: :volume
+  end
+end
+```
+
+One declaration therefore serves both directions: reading an element into a
+typed attribute, and writing the attribute back out. Covering an element the
+DTD gains is a matter of adding an attribute and its mapping, rather than
+writing another branch in a parser.
+
 ### Usage
 
 The gem can be used directly in Ruby code:
@@ -117,6 +157,49 @@ record = Ieee::Idams::Publication.from_xml(
 
 The parsed object can then be used within the Relaton ecosystem to generate
 bibliographic records in any supported format.
+
+## From IDAMS to a Relaton record
+
+The gem is the parsing layer; [relaton-ieee](https://github.com/relaton/relaton-ieee)
+is the flavor that turns a parsed record into a Relaton `BibliographicItem`,
+and it depends on `ieee-idams` for exactly that job. Its IDAMS parser takes a
+`Publication` document and fills eighteen attributes on a
+`RelatonIeee::IeeeBibliographicItem` — the document number, title, dates,
+identifiers, contributors, abstract, copyright, document status, relations,
+links, keywords, ICS codes, editorial group, the standard status and
+modification flags, publication and hold status, and the document type — with
+every record typed as a standard in English, Latin script.
+
+Two parts of that mapping are worth knowing about, because they are where a
+naive conversion would lose information.
+
+The **document number** is not copied from a single field. It is reconstructed
+from the record's normalized title together with `publicationinfo`'s standard
+number, so that the Relaton record's identifier is the IEEE designator a
+citation needs rather than an internal number.
+
+The **relationships** arrive as IDAMS relation codes and are translated into
+Relaton's typed relations:
+
+| IDAMS code | Relaton relation |
+|---|---|
+| `S` | `obsoletedBy` |
+| `V` | `updates` — revises |
+| `T` | `updates` — amends |
+| `C` | `updates` — corrects |
+| `O` | `adoptedFrom` |
+| `P` | `complementOf` — supplement |
+
+The remaining codes the format defines are deliberately left unmapped rather
+than guessed at. That table is the reason a Relaton record for an IEEE
+standard knows which standard it revises, which it amends and which it
+replaced — the relations downstream tools use to answer "is this the current
+edition?" without a second lookup.
+
+The corpus side is equally mechanical: the fetcher walks the IEEE dataset
+(`ieee-rawbib`, XML files and zipped bundles), skips the records IEEE marks as
+deleted, parses each through the gem, and writes BibYAML or BibXML. There is
+no hand-edited intermediate format.
 
 ## Why this matters
 

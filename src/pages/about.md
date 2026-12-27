@@ -133,6 +133,6 @@ The code lives across multiple repositories in the [Relaton GitHub organization]
 - **2023** — [NIST support updated](/blog/2023-08-23-nist-cswp-pubid/) for new PubID scheme; IETF integration for RFC bibliographic data
 - **2024** — [ISBN auto-fetch via OpenLibrary](/blog/2024-01-19-relaton-isbn/); BIPM integration for SI Brochure and Metrologia references
 - **2025** — Continued expansion: CCSDS, IANA, XSF, Plateau; relaton-render for formatted citations
-- **2026** — [Relaton.org redesigned](/blog/2026-06-08-site-redesign/) as a comprehensive documentation site
+- **2026** — relaton.org rebuilt as a comprehensive documentation site
 
 </div>
