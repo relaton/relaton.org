@@ -37,6 +37,11 @@
       </ul>
     </div>
 
+    <div v-if="selectedKey && !record" class="record-note" role="status" tabindex="-1">
+      <p>{{ loadNote(recordState) }}</p>
+      <button v-if="canRetry(recordState)" type="button" class="cite-pill" @click="retry($event, retryRecord)">Try again</button>
+    </div>
+
     <div v-if="record" class="record-zone">
       <section class="record-head">
         <h2 class="record-docid">{{ recordDocid }}</h2>
@@ -88,6 +93,10 @@
           <button v-if="citation" type="button" class="copy-btn" @click="copyCitation">
             {{ copied ? "Copied ✓" : "Copy" }}
           </button>
+          <div v-if="!citation" class="record-note" role="status" tabindex="-1">
+            <p>{{ loadNote(citationState) }}</p>
+            <button v-if="canRetry(citationState)" type="button" class="cite-pill" @click="retry($event, showCitation)">Try again</button>
+          </div>
         </div>
       </section>
 
@@ -126,6 +135,12 @@
             </span>
           </li>
         </ol>
+        <div v-else-if="view === 'timeline' && timelineState !== 'ok'" class="record-note" role="status" tabindex="-1">
+          <p>{{ loadNote(timelineState) }}</p>
+          <button v-if="canRetry(timelineState)" type="button" class="cite-pill" @click="retry($event, () => showTimeline(selectedKey!))">
+            Try again
+          </button>
+        </div>
         <p v-else-if="view === 'timeline'" class="history-empty">
           No relation events stored for this document yet.
         </p>
@@ -155,6 +170,14 @@ import {
   statusOf,
   titleOf,
 } from "../lib/record";
+import {
+  loadCitation,
+  loadRecord,
+  loadTimeline,
+  recordFailureMessage,
+  type LoadFailure,
+  type TimelineEvent,
+} from "../lib/record-load";
 import { searchRecords, type SearchHit, type SearchStatus } from "../lib/search";
 
 const API = "https://api.relaton.org/v3";
@@ -169,16 +192,23 @@ const searchedQuery = ref("");
 const isSearchCurrent = computed(() => searchedQuery.value === query.value.trim());
 const selectedKey = ref<string | null>(null);
 const record = ref<Record<string, unknown> | null>(null);
-const timeline = ref<{ type: string; direction: string; key: string; docid: string | null; year: number | null; title: string | null }[]>([]);
+const timeline = ref<TimelineEvent[]>([]);
 const view = ref<"timeline" | "graph">("timeline");
 const style = ref<(typeof styles)[number]>("iso690");
 const citation = ref("");
 const copied = ref(false);
 
+type LoadState = "loading" | "retrying" | "ok" | LoadFailure;
+
+const recordState = ref<LoadState>("loading");
+const timelineState = ref<LoadState>("loading");
+const citationState = ref<LoadState>("loading");
+
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
-let citationToken = 0;
 let searchToken = 0;
 const recordLoads = new LoadSequence();
+const timelineLoads = new LoadSequence();
+const citationLoads = new LoadSequence();
 let flavorSourcesLoad: Promise<void> | undefined;
 
 interface FlavorSource {
@@ -189,8 +219,29 @@ interface FlavorSource {
 
 const flavorSources = ref(new Map<string, FlavorSource>());
 
-interface CiteEnvelope {
-  citation?: string;
+function isFailure(state: LoadState): state is LoadFailure {
+  return state === "busy" || state === "not-found" || state === "failed";
+}
+
+function canRetry(state: LoadState): boolean {
+  return state === "busy" || state === "failed";
+}
+
+function retry(event: MouseEvent, load: () => void) {
+  (event.currentTarget as HTMLElement).closest<HTMLElement>(".record-note")?.focus();
+  load();
+}
+
+function retryRecord() {
+  const key = selectedKey.value;
+  if (!key) return;
+  showRecord(key);
+  if (canRetry(timelineState.value)) showTimeline(key);
+}
+
+function loadNote(state: LoadState): string {
+  if (isFailure(state)) return recordFailureMessage(state);
+  return state === "retrying" ? "The Relaton API is busy. Trying again…" : "Loading…";
 }
 
 async function searchNow() {
@@ -222,7 +273,8 @@ function onQueryInput() {
 
 function closeRecord() {
   recordLoads.begin();
-  citationToken++;
+  timelineLoads.begin();
+  citationLoads.begin();
   selectedKey.value = null;
   record.value = null;
   timeline.value = [];
@@ -232,35 +284,44 @@ function closeRecord() {
 }
 
 async function open(key: string) {
-  const isCurrentLoad = recordLoads.begin();
+  if (selectedKey.value && selectedKey.value !== key) closeRecord();
   selectedKey.value = key;
   record.value = null;
-  timeline.value = [];
   citation.value = "";
   syncUrl();
-  try {
-    const [recRes, tlRes] = await Promise.all([
-      fetch(`${API}/documents/${encodeURIComponent(key)}`, { headers: { accept: "application/json" } }),
-      fetch(`${API}/documents/${encodeURIComponent(key)}/timeline`, { headers: { accept: "application/json" } }),
-    ]);
-    if (!isCurrentLoad()) return;
-    if (recRes.ok) {
-      const body = (await recRes.json()) as Record<string, unknown>;
-      if (!isCurrentLoad()) return;
-      record.value = body;
-      loadFlavorSources();
-      document.getElementById("record-ssr")?.replaceChildren();
-      syncUrl();
-    }
-    if (tlRes.ok) {
-      const body = (await tlRes.json()) as { events?: typeof timeline.value };
-      if (!isCurrentLoad()) return;
-      timeline.value = body.events ?? [];
-    }
-    loadCitation();
-  } catch {
-    /* record panel stays empty on network failure */
-  }
+  await Promise.all([showRecord(key), showTimeline(key)]);
+}
+
+async function showRecord(key: string) {
+  const isCurrent = recordLoads.begin();
+  recordState.value = "loading";
+  const outcome = await loadRecord(key, {
+    fetchFn: (url, init) => fetch(url, init),
+    isCurrent,
+    onBusy: () => (recordState.value = "retrying"),
+  });
+  if (!isCurrent()) return;
+  recordState.value = outcome.status;
+  if (outcome.status !== "ok") return;
+  record.value = outcome.value;
+  loadFlavorSources();
+  document.getElementById("record-ssr")?.replaceChildren();
+  syncUrl();
+  showCitation();
+}
+
+async function showTimeline(key: string) {
+  const isCurrent = timelineLoads.begin();
+  timeline.value = [];
+  timelineState.value = "loading";
+  const outcome = await loadTimeline(key, {
+    fetchFn: (url, init) => fetch(url, init),
+    isCurrent,
+    onBusy: () => (timelineState.value = "retrying"),
+  });
+  if (!isCurrent()) return;
+  timelineState.value = outcome.status;
+  if (outcome.status === "ok") timeline.value = outcome.value;
 }
 
 function loadFlavorSources() {
@@ -275,22 +336,21 @@ function loadFlavorSources() {
     });
 }
 
-async function loadCitation() {
+async function showCitation() {
   const key = selectedKey.value;
   if (!key || !record.value) return;
-  const token = ++citationToken;
-  try {
-    const res = await fetch(`${API}/cite`, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ key, style: style.value }),
-    });
-    const body = (await res.json()) as CiteEnvelope;
-    if (token === citationToken) citation.value = body.citation ?? "";
-  } catch {
-    if (token === citationToken) citation.value = "";
-  }
+  const isCurrent = citationLoads.begin();
+  citation.value = "";
   copied.value = false;
+  citationState.value = "loading";
+  const outcome = await loadCitation(key, style.value, {
+    fetchFn: (url, init) => fetch(url, init),
+    isCurrent,
+    onBusy: () => (citationState.value = "retrying"),
+  });
+  if (!isCurrent()) return;
+  citationState.value = outcome.status;
+  if (outcome.status === "ok") citation.value = outcome.value;
 }
 
 async function copyCitation() {
@@ -314,7 +374,7 @@ function syncUrl() {
   history.replaceState(null, "", url);
 }
 
-watch(style, () => loadCitation());
+watch(style, () => showCitation());
 
 const recordTitles = computed(() => {
   const title = titleOf(record.value);
@@ -440,6 +500,18 @@ onMounted(async () => {
   background: var(--vp-c-bg-mute);
   border-radius: 999px;
   padding: 0.1rem 0.55rem;
+}
+
+.record-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--vp-c-text-2);
+  font-size: 0.9rem;
+}
+.record-note p {
+  margin: 0;
 }
 
 .record-head {
