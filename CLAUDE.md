@@ -62,7 +62,7 @@ All in `src/components/` (rendered as Astro islands; no VitePress `useData` — 
 - `FlavorGrid.vue` / `SoftwareGrid.vue` — Searchable/filterable grids
 - `FlavorPage.vue` / `SoftwarePage.vue` — Detail pages; receive server-rendered markdown HTML via `content` prop
 - `BlogIndex.vue` / `BlogByline.vue` — Blog listing and author/date byline
-- `ApiDemo.vue` — Interactive Relaton API demo (hits api.relaton.org)
+- `ApiDemo.vue` — Interactive Relaton API demo (hits api.relaton.org). The logic is in `src/lib/api-demo.ts`: a format change fetches the last requested key again with `?format=`, so each format has its own cacheable URL
 - `SiteFooter.vue` — Static footer (server-rendered, no hydration)
 - `GridControls.vue`, `CodeFormatTabs.vue`, `FlavorExtensions.vue` — Shared grid/tabs internals
 

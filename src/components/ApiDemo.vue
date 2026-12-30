@@ -9,7 +9,7 @@
           type="text"
           placeholder="e.g. RFC 8446"
           class="form-input"
-          @keyup.enter="fetchData"
+          @keyup.enter="fetchDocument"
         />
       </div>
       <div class="form-row form-row--inline">
@@ -28,7 +28,7 @@
           </div>
         </div>
       </div>
-      <button class="fetch-btn" :disabled="loading || !reference" @click="fetchData">
+      <button class="fetch-btn" :disabled="loading || !reference" @click="fetchDocument">
         {{ loading ? 'Fetching...' : 'Fetch' }}
       </button>
     </div>
@@ -66,14 +66,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { apiDocumentsBase, apiExamples } from '../data/api'
+import { computed } from 'vue'
+import { apiExamples } from '../data/api'
+import { useApiDemo } from '../lib/api-demo'
 
-const reference = ref('')
-const format = ref<'json' | 'xml' | 'yaml'>('json')
-const loading = ref(false)
-const result = ref('')
-const error = ref('')
+const { reference, format, loading, error, loadedDocument, fetchDocument } =
+  useApiDemo((url, init) => fetch(url, init))
 
 const formats = [
   { id: 'json', label: 'JSON' },
@@ -81,67 +79,15 @@ const formats = [
   { id: 'yaml', label: 'YAML' },
 ] as const
 
-const acceptOf = {
-  json: 'application/json',
-  xml: 'application/relaton+xml',
-  yaml: 'application/yaml',
-} as const
-
 const examples = apiExamples
 
-const apiUrl = computed(() => {
-  if (!result.value) return ''
-  return `${apiDocumentsBase}/${encodeURIComponent(reference.value.trim())}`
+const result = computed(() => {
+  if (!loadedDocument.value) return ''
+  const { text, format: loadedFormat } = loadedDocument.value
+  return loadedFormat === 'xml' ? formatXml(text) : text
 })
 
-async function fetchData() {
-  const key = reference.value.trim()
-  if (!key) return
-  loading.value = true
-  error.value = ''
-  result.value = ''
-
-  try {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 30000)
-
-    const res = await fetch(`${apiDocumentsBase}/${encodeURIComponent(key)}`, {
-      headers: { Accept: acceptOf[format.value] },
-      signal: controller.signal,
-    })
-    clearTimeout(timer)
-
-    if (res.status === 404) {
-      error.value = 'No bibliographic data found for this key.'
-      return
-    }
-    if (res.status === 406) {
-      error.value = 'No XML serialization is stored for this document — try JSON or YAML.'
-      return
-    }
-    if (!res.ok) {
-      error.value = `Server returned ${res.status} ${res.statusText}.`
-      return
-    }
-
-    const text = await res.text()
-    result.value =
-      format.value === 'json' ? JSON.stringify(JSON.parse(text), null, 2)
-      : format.value === 'xml' ? formatXml(text)
-      : text
-  } catch (e: unknown) {
-    console.error('API fetch error:', e)
-    if (e instanceof DOMException && e.name === 'AbortError') {
-      error.value = 'Request timed out. Please try again.'
-    } else if (e instanceof TypeError) {
-      error.value = `Network error: ${e.message}`
-    } else {
-      error.value = e instanceof Error ? e.message : 'Unknown error.'
-    }
-  } finally {
-    loading.value = false
-  }
-}
+const apiUrl = computed(() => loadedDocument.value?.url ?? '')
 
 function formatXml(xml: string): string {
   const doc = new DOMParser().parseFromString(xml, 'application/xml')
