@@ -228,7 +228,7 @@ ISO 690 defines ~3 date types (published, accessed, created). Relaton defines **
 
 ### Contributor Roles
 
-ISO 690 defines ~4 roles (author, editor, publisher, translator). Relaton defines **11**:
+ISO 690 defines ~4 roles (author, editor, publisher, translator). Relaton defines **26**:
 
 | Role | Description |
 |---|---|
@@ -244,6 +244,22 @@ ISO 690 defines ~4 roles (author, editor, publisher, translator). Relaton define
 | `authorizer` | Authorizing body |
 | `enabler` | Enabler/facilitator |
 | `subject` | Subject of the work |
+| `printer` | Printer or manufacturer |
+| `sponsor` | Sponsoring or commissioning body |
+| `responsible` | Committee or working group responsible for the document |
+| `other` | Party with shared responsibility for the document (3GPP) |
+| `former` | Party with former responsibility for the document (3GPP) |
+| `drafter` | Unit that drafts the text of the document |
+| `approver` | Body whose deliberation or vote approves the document |
+| `secretariat` | Member that holds the secretariat |
+| `proposer` | Proposer of a committee (SAC: 提出单位) |
+| `authority` | Authority in charge of a committee (SAC: 业务指导单位) |
+| `issuer` | Department that issues the document (SAC: 发布部门) |
+| `drafting-organization` | Organization that drafts the document (JIS: 原案作成団体) |
+| `mirror-of` | International body that a committee mirrors (BSI) |
+| `rapporteur` | Person who leads a question or a work item |
+
+See [Contributor](/model/contributor#role) for the full definitions.
 
 ### Resource Types (BibItemType)
 

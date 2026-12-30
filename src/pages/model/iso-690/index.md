@@ -76,7 +76,7 @@ These are the problems Relaton solves.
 - **Flavor-specific extensions** — each SDO adds organization-specific metadata through the `ext` block
 - **Auto-fetch by publication identifier** — given a PubID, Relaton retrieves structured metadata from 27+ SDO datasets
 - **18 date types** (vs. ISO 690's ~3) — published, accessed, created, implemented, obsoleted, confirmed, and more
-- **12 contributor roles** (vs. ISO 690's ~4) — author, editor, realizer, performer, translator, adapter, publisher, distributor, owner, authorizer, enabler, subject
+- **26 contributor roles** (vs. ISO 690's ~4) — author, editor, realizer, performer, translator, adapter, publisher, distributor, owner, authorizer, enabler, subject, printer, sponsor, and 12 [document functions](/model/contributor#document-functions)
 - **Multiple serialization formats** — YAML, XML, JSON, BibTeX, AsciiBib
 
 ## Explore the Companion Guide
