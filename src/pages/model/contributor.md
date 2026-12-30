@@ -124,6 +124,8 @@ The Relaton listing of roles is as follows:
   Includes: *bookbinder, manufacturer, online information provider, publisher,
   printer, production company*.
 
+  Use the role `printer` for a party that only prints or manufactures the document.
+
 `distributor`
 : gives out Items of a Manifestation to an audience (ISO 690: "f) distributor of manifestation")
 
@@ -155,7 +157,7 @@ Manifestation.
   bibliographic item, without contributing directly to its intellectual content,
   realisation, or presentation.
 
-  This includes funders and sponsors.
+  This includes funders. Use the role `sponsor` for a body that sponsors or commissions the document.
 
   Includes: *donor, host institution, licensee, patron, producer, sponsor*.
 
@@ -174,6 +176,37 @@ Manifestation.
   models.
 
   Includes: *addressee, cited, dedicatee, depicted, honoree, subject*.
+
+`printer`
+: prints or manufactures the document (ISO 690, 7.8)
+
+  Party responsible for the printing or manufacture of the document.
+
+`sponsor`
+: sponsors or commissions the document (ISO 690, 7.8)
+
+  Body sponsoring or commissioning the document.
+
+#### Document functions
+
+The following roles state the function of a body, a committee, or a person
+for a standards document or for a committee.
+Where a role comes from the practice of particular standards bodies, the description names them.
+
+| Role | Description |
+|---|---|
+| `responsible` | Committee or working group responsible for the document. Examples: the prime working group of 3GPP, the responsible committee of CEN, CSA, OGC and BSI, the lead study group of ITU |
+| `other` | Party with shared responsibility for the document (3GPP) |
+| `former` | Party with former responsibility for the document (3GPP) |
+| `drafter` | Unit that drafts the text of the document |
+| `approver` | Body whose deliberation or vote approves the document |
+| `secretariat` | Member that holds the secretariat |
+| `proposer` | Proposer of a committee (SAC: 提出单位) |
+| `authority` | Authority in charge of a committee (SAC: 业务指导单位) |
+| `issuer` | Department that issues the document (SAC: 发布部门) |
+| `drafting-organization` | Organization that drafts the document (JIS: 原案作成団体) |
+| `mirror-of` | International body that a committee mirrors (BSI) |
+| `rapporteur` | Person who leads a question or a work item |
 
 > [!NOTE]
 > The above description uses the older FRBR distinction between:
@@ -221,10 +254,10 @@ and the earlier edition related through a "updatedBy" relation.)
 
 ### Sponsoring organisations
 
-Sponsoring organisations are conventionally included as distributors,
-following practice in ISO 690.
+Sponsoring organisations have the role `sponsor`. Practice in ISO 690 conventionally
+includes them as distributors, but this model does not conflate sponsors with distributors.
 
-Note that in this model, sponsors are no longer conflated with distributors, and SDOs are differentiated from publishers;
+SDOs are also differentiated from publishers;
 they are often but not always the same organisation in the case of standards.
 
 ### Examples
@@ -524,6 +557,32 @@ independence of the subordinate body, as outlined in ISO 690, 4.1.
 <organization>
   <name>Academy of Athens</name>
   <subdivision>Research Centre for Modern Greek Dialects</subdivision>
+</organization>
+```
+
+#### Unit reference of a subdivision
+
+A `subdivision` can contain one optional `unitRef` element.
+It refers to the record of that unit in the register of organizational units.
+The element is empty, and all its attributes are optional:
+
+| Attribute | Description |
+|---|---|
+| `ref` | The register URI of the unit record |
+| `scheme` | The identifier scheme of the notation |
+| `notation` | The identifier of the unit in the scheme, as the body writes it |
+| `at` | The date of the reference. It selects the unit that is current in the register on that date, where different units use the same designation in different periods |
+
+> International Telecommunication Union. ITU-T Study Group 21.
+
+```xml
+<organization>
+  <name>International Telecommunication Union</name>
+  <subdivision type="technical-committee" subtype="study-group">
+    <name>ITU-T Study Group 21</name>
+    <unitRef ref="https://relaton.org/units/itu-t/sg21" scheme="itu-t-sg" notation="SG21"/>
+  </subdivision>
+  <abbreviation>ITU-T</abbreviation>
 </organization>
 ```
 

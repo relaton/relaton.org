@@ -70,10 +70,14 @@ ISO 690, 4.1 differentiates between
 "distributor, online host".
 
 Of the classes of creator that can be used as the publisher,
-"publisher or production company" and "printer or manufacturer" have
+"publisher or production company" has
 `bibitem/contributor/role@type = "publisher"`;
-"distributor or issuing body" and "sponsoring body" have
-`bibitem/contributor/role@type = "distributor"`.
+"printer or manufacturer" has
+`bibitem/contributor/role@type = "printer"`;
+"distributor or issuing body" has
+`bibitem/contributor/role@type = "distributor"`;
+"sponsoring body" has
+`bibitem/contributor/role@type = "sponsor"`.
 
 ISO 690, 4.6 allows that distributors, issuers and sponsors
 can be named in addition to publishers.
