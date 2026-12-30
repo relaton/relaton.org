@@ -14,6 +14,17 @@ Index over HTTP. This roundup covers what has recently landed: citation exports
 on any document, field-level edition diffs, update feeds, availability and
 access metadata, and reseller routing.
 
+The API runs entirely on Cloudflare — Workers, D1 and R2 — and indexes the
+`relaton-data` repositories directly. It is read-only and requires no
+authentication: responses carry a strong `ETag` with immutable caching
+semantics, so a repeated request with `If-None-Match` answers `304 Not
+Modified`. The interface is described in two complementary ways: an OpenAPI 3.1
+specification at [api.relaton.org/openapi.json](https://api.relaton.org/openapi.json),
+and a GraphQL schema at [api.relaton.org/graphql](https://api.relaton.org/graphql)
+that mirrors the [Relaton model](/model/) — a `BibliographicItem` with every
+docid, title in every language, date, contributor, relation and classification.
+Everything below is live on the v3 API today.
+
 ## Citation exports
 
 `GET /v3/documents/{key}?format=`
@@ -21,6 +32,14 @@ access metadata, and reseller routing.
 `format` takes `json` (the default), `xml`, `yaml`, or a citation export —
 `bibtex`, `ris`, or `csl-json`. An explicit format overrides the `Accept`
 header.
+
+Citation exports mean a record can leave the API in the shape a reference
+manager expects, without a second library on the client. The three export
+formats render the same stored record: `bibtex` for BibTeX, `ris` for RIS, and
+`csl-json` for CSL-JSON. The `format` parameter is explicit by design — it
+overrides the `Accept` header — so a script can ask for one export and get it.
+The examples below are the IETF record for RFC 8216, the HTTP Live Streaming
+RFC, exported as BibTeX first and then as RIS.
 
 ```console
 $ curl -s "https://api.relaton.org/v3/documents/RFC%208216?format=bibtex"
@@ -71,6 +90,15 @@ The diff endpoint compares two records field by field: `changes[]` carries the
 `before` and `after` values for each changed field, along with the structural
 `relation` between the two records.
 
+Each change names its `field`, a human-readable `label`, and either `before`
+and `after` values or, for multi-valued fields such as `docidentifier` and
+`relation`, the `added` and `removed` entries. The response also carries a
+`summary` list of the same changes in a compact `field: before → after` form
+and a `count`. The example compares ISO 9001:2015 against ISO 9001:2008 and
+shows the date, edition, abstract, identifier and relation changes between
+them: five changed fields, with the structural relation that records the 2015
+edition obsoleting the 2008 one.
+
 ```console
 $ curl -s "https://api.relaton.org/v3/documents/ISO%209001:2015/diff?against=ISO%209001:2008"
 ```
@@ -105,6 +133,15 @@ Atom feeds track dataset updates:
 
 The JSON sibling is `GET /v3/updates?since=…`.
 
+The update feeds are the dataset's own changelog. `/v3/updates.atom` carries
+one entry per flavor, `/v3/flavors/{flavor}/updates.atom` is a single flavor's
+feed, and `/v3/updates.atom?q=…` is a watch query. Each entry's summary states
+the document count, the dataset update date, the index timestamp and an index
+id, so a consumer can tell which snapshot of a flavor it is looking at — the
+`aami — 298 documents` entry shown below names its dataset update of
+2026-12-27. The JSON form returns the same fields for a poller that would
+rather read JSON than parse Atom.
+
 ```console
 $ curl -s https://api.relaton.org/v3/updates.atom
 ```
@@ -133,9 +170,19 @@ Documents carry an `availability` value — `open`, `preview`, `commercial`, or
 `preview` covers ISO (OBP preview links); `commercial` covers the store-linked
 flavours. Availability is never guessed.
 
-The `availability` facet is on `GET /v3/documents/facets`, and
-`GET /v3/search` accepts an `?availability=` filter. Live facet counts as of
-2026-12-28:
+Availability is a stated fact about the record, not an inference: `open`
+covers the IETF family plus ETSI, 3GPP, W3C, EU and IANA; `preview` covers ISO,
+through its OBP preview links; `commercial` covers the store-linked flavors;
+and `unknown` is recorded where the source states neither. The `availability`
+facet is on `GET /v3/documents/facets`, and `GET /v3/search` accepts an
+`?availability=` filter. In the live counts below, `open` is the largest group
+at 547,444 documents, `commercial` follows at 434,286, `unknown` at 177,682 and
+`preview` at 80,429. Alongside availability, each record exposes `access[]`
+entries with a `role` — `publisher` for the record's own URL, `reseller` for a
+reseller's copy, or `preview` for a preview link — so a client can show where a
+document can actually be read.
+
+Live facet counts as of 2026-12-28:
 
 ```console
 $ curl -s https://api.relaton.org/v3/documents/facets
@@ -179,9 +226,15 @@ AAMI, CEN and more. The BSI index now routes 84,813 resold rows: `index-v2`
 grew from 103,869 to 188,682 rows, and the API's `bsi` dataset from 136,767 to
 188,694 documents.
 
-`GET /v3/documents/{key}` carries a realizations list across flavours — for
+`GET /v3/documents/{key}` carries a realizations list across flavors — for
 example, `ASME B16.9-2018` has two realizations: `asme` and `bsi` — and
-`GET /v3/documents/{key}/realizations` returns the same work across flavours:
+`GET /v3/documents/{key}/realizations` returns the same work across flavors:
+
+A work is the document; a realization is one flavor's record of it. The
+response names the `work`, its `primary_flavor`, a `count` and the
+`realizations` list, where the primary record is flagged and each realization
+carries its own `href`, `file` and `indexed_at`. For `ISO 9001:2015` the two
+realizations are the ISO record and the BSI adoption of the same standard.
 
 ```console
 $ curl -s "https://api.relaton.org/v3/documents/ISO%209001:2015/realizations"
@@ -205,3 +258,16 @@ $ curl -s "https://api.relaton.org/v3/documents/ISO%209001:2015/realizations"
 
 The API is at [api.relaton.org](https://api.relaton.org); the endpoint reference
 lives at [relaton.org/api/](/api/).
+
+Every endpoint is unauthenticated and documented: the OpenAPI 3.1 specification
+is at [api.relaton.org/openapi.json](https://api.relaton.org/openapi.json), the
+interactive reference at [api.relaton.org/docs](https://api.relaton.org/docs),
+and the GraphQL endpoint at [api.relaton.org/graphql](https://api.relaton.org/graphql)
+accepts queries that traverse relations across flavors. The counts quoted in
+this post were read from live responses on 2026-12-27 and 2026-12-28.
+
+The API is provided as a public service for standards development: cache
+results locally where you can — the immutable `Cache-Control` responses are
+designed for it — and avoid bulk queries in tight loops. Errors are RFC 9457
+`problem+json`: `404` for an unknown key, and `406` when XML is negotiated but
+the document has no stored XML serialization.
