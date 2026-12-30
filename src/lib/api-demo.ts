@@ -57,12 +57,12 @@ export function useApiDemo(fetchFn: DocumentFetch) {
     const url = documentFormatUrl(requestedKey, requestedFormat);
     loading.value = true;
     error.value = "";
-    loadedDocument.value = null;
 
     try {
       const response = await fetchWithTimeout(fetchFn, url);
       if (!isCurrent()) return;
       if (!response.ok) {
+        loadedDocument.value = null;
         error.value = statusMessage(response);
         return;
       }
@@ -73,6 +73,7 @@ export function useApiDemo(fetchFn: DocumentFetch) {
     } catch (failure: unknown) {
       if (!isCurrent()) return;
       console.error("API fetch error:", failure);
+      loadedDocument.value = null;
       error.value = failureMessage(failure);
     } finally {
       if (isCurrent()) loading.value = false;

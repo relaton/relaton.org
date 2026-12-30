@@ -10,7 +10,7 @@
         @input="onQueryInput"
         @keyup.enter="searchNow"
       />
-      <p v-if="searching" class="search-note">Searching…</p>
+      <p v-if="searching" class="search-note" role="status"><LoadingSpinner />Searching…</p>
       <p v-else-if="isSearchCurrent && searchStatus === 'busy'" class="search-note">
         The Relaton API is busy. Retry shortly.
       </p>
@@ -38,7 +38,7 @@
     </div>
 
     <div v-if="selectedKey && !record" class="record-note" role="status" tabindex="-1">
-      <p>{{ loadNote(recordState) }}</p>
+      <p><LoadingSpinner v-if="isInProgress(recordState)" />{{ loadNote(recordState) }}</p>
       <button v-if="canRetry(recordState)" type="button" class="cite-pill" @click="retry($event, retryRecord)">Try again</button>
     </div>
 
@@ -88,13 +88,19 @@
             {{ s }}
           </button>
         </div>
-        <div class="cite-output">
-          <pre v-if="citation">{{ citation }}</pre>
-          <button v-if="citation" type="button" class="copy-btn" @click="copyCitation">
+        <div class="cite-output" :aria-busy="isInProgress(citationState)">
+          <pre v-if="citation" :class="{ 'citation--stale': citationState !== 'ok' }">{{ citation }}</pre>
+          <button v-if="citation && citationState === 'ok'" type="button" class="copy-btn" @click="copyCitation">
             {{ copied ? "Copied ✓" : "Copy" }}
           </button>
-          <div v-if="!citation" class="record-note" role="status" tabindex="-1">
-            <p>{{ loadNote(citationState) }}</p>
+          <div
+            v-if="citationState !== 'ok'"
+            class="record-note"
+            :class="{ 'record-note--over-citation': citation }"
+            role="status"
+            tabindex="-1"
+          >
+            <p><LoadingSpinner v-if="isInProgress(citationState)" />{{ loadNote(citationState) }}</p>
             <button v-if="canRetry(citationState)" type="button" class="cite-pill" @click="retry($event, showCitation)">Try again</button>
           </div>
         </div>
@@ -136,7 +142,7 @@
           </li>
         </ol>
         <div v-else-if="view === 'timeline' && timelineState !== 'ok'" class="record-note" role="status" tabindex="-1">
-          <p>{{ loadNote(timelineState) }}</p>
+          <p><LoadingSpinner v-if="isInProgress(timelineState)" />{{ loadNote(timelineState) }}</p>
           <button v-if="canRetry(timelineState)" type="button" class="cite-pill" @click="retry($event, () => showTimeline(selectedKey!))">
             Try again
           </button>
@@ -152,6 +158,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import LoadingSpinner from "./LoadingSpinner.vue";
 import RelationGraph from "./RelationGraph.vue";
 import { SITE_ORIGIN } from "../lib/catalog";
 import { LoadSequence } from "../lib/graph";
@@ -221,6 +228,10 @@ const flavorSources = ref(new Map<string, FlavorSource>());
 
 function isFailure(state: LoadState): state is LoadFailure {
   return state === "busy" || state === "not-found" || state === "failed";
+}
+
+function isInProgress(state: LoadState): boolean {
+  return state === "loading" || state === "retrying";
 }
 
 function canRetry(state: LoadState): boolean {
@@ -340,7 +351,6 @@ async function showCitation() {
   const key = selectedKey.value;
   if (!key || !record.value) return;
   const isCurrent = citationLoads.begin();
-  citation.value = "";
   copied.value = false;
   citationState.value = "loading";
   const outcome = await loadCitation(key, style.value, {
@@ -350,7 +360,7 @@ async function showCitation() {
   });
   if (!isCurrent()) return;
   citationState.value = outcome.status;
-  if (outcome.status === "ok") citation.value = outcome.value;
+  citation.value = outcome.status === "ok" ? outcome.value : "";
 }
 
 async function copyCitation() {
@@ -586,6 +596,18 @@ onMounted(async () => {
   white-space: pre-wrap;
   word-break: break-word;
   font-size: 0.85rem;
+}
+.cite-output .citation--stale {
+  color: var(--vp-c-text-3);
+}
+.record-note--over-citation {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.25rem 0.7rem;
+  background: var(--vp-c-bg);
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
 }
 .copy-btn {
   position: absolute;

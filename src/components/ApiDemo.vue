@@ -49,12 +49,13 @@
       {{ error }}
     </div>
 
-    <div v-if="result" class="result-block">
+    <div v-if="result || loading" class="result-block" :aria-busy="loading">
       <div class="result-header">
-        <span>Response</span>
-        <button class="copy-btn" @click="copyResult">Copy</button>
+        <span v-if="loading" role="status"><LoadingSpinner />Loading {{ selectedFormatLabel }}…</span>
+        <span v-else>Response</span>
+        <button class="copy-btn" :disabled="loading" @click="copyResult">Copy</button>
       </div>
-      <pre class="result-pre" data-copy-owned><code>{{ result }}</code></pre>
+      <pre v-if="result" :class="['result-pre', { 'result-pre--stale': loading }]" data-copy-owned><code>{{ result }}</code></pre>
     </div>
 
     <div v-if="apiUrl" class="api-url">
@@ -67,6 +68,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import LoadingSpinner from './LoadingSpinner.vue'
 import { apiExamples } from '../data/api'
 import { useApiDemo } from '../lib/api-demo'
 
@@ -78,6 +80,8 @@ const formats = [
   { id: 'xml', label: 'XML' },
   { id: 'yaml', label: 'YAML' },
 ] as const
+
+const selectedFormatLabel = computed(() => formats.find(({ id }) => id === format.value)?.label)
 
 const examples = apiExamples
 
@@ -288,6 +292,9 @@ async function copyUrl() {
 .result-pre code {
   font-family: monospace;
 }
+.result-pre--stale code {
+  opacity: 0.45;
+}
 
 .copy-btn {
   padding: 4px 12px;
@@ -300,7 +307,11 @@ async function copyUrl() {
   transition: all 0.2s;
   font-family: inherit;
 }
-.copy-btn:hover {
+.copy-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.copy-btn:hover:not(:disabled) {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
 }

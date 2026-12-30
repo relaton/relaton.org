@@ -122,6 +122,42 @@ describe("useApiDemo", () => {
     expect(requests[1].url).toBe(`${RFC_URL}?format=yaml`);
   });
 
+  it("keeps the previous document while the next format loads", async () => {
+    const { demo, requests } = startDemo();
+    demo.reference.value = "RFC 8446";
+    demo.fetchDocument();
+    await requests[0].answer("{}");
+
+    demo.format.value = "xml";
+    await nextTick();
+    expect(demo.loading.value).toBe(true);
+    expect(demo.loadedDocument.value?.format).toBe("json");
+    await requests[1].answer("<bibdata/>");
+    expect(demo.loading.value).toBe(false);
+    expect(demo.loadedDocument.value?.format).toBe("xml");
+  });
+
+  it("removes the previous document when the next request fails", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { demo, requests } = startDemo();
+    demo.reference.value = "RFC 8446";
+    demo.fetchDocument();
+    await requests[0].answer("{}");
+    demo.format.value = "xml";
+    await nextTick();
+    await requests[1].answer("", 406);
+    expect(demo.loadedDocument.value).toBeNull();
+
+    demo.format.value = "yaml";
+    await nextTick();
+    await requests[2].answer("id: RFC8446");
+    demo.format.value = "json";
+    await nextTick();
+    await requests[3].fail(new TypeError("Failed to fetch"));
+    expect(demo.loadedDocument.value).toBeNull();
+    logged.mockRestore();
+  });
+
   it("ignores a late response and a late failure of an older request", async () => {
     const { demo, requests } = startDemo();
     demo.reference.value = "RFC 8446";

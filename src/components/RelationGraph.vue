@@ -1,6 +1,6 @@
 <template>
   <div class="relgraph">
-    <p v-if="loading" class="relgraph-note">Loading graph…</p>
+    <p v-if="loading" class="relgraph-note" role="status"><LoadingSpinner />Loading graph…</p>
     <p v-else-if="error" class="relgraph-note">{{ error }}</p>
     <p v-else-if="isEmpty" class="relgraph-note">
       No relations stored for this document yet.
@@ -48,6 +48,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import LoadingSpinner from "./LoadingSpinner.vue";
 import {
   LoadSequence,
   estimateLabelWidth,
