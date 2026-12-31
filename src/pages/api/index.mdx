@@ -175,6 +175,12 @@ relation.
 
 The API is provided as a public service for standards development. Please use responsibly — cache results locally when possible (the immutable `Cache-Control` responses are designed for it), and avoid bulk queries in tight loops.
 
+## Transport notes
+
+- **Compression.** XML, YAML and the citation exports (BibTeX, RIS, CSL-JSON) are sent with `Content-Encoding: gzip` when the request carries `Accept-Encoding: gzip`, the body is at least 1 KB and compressing actually makes it smaller; `Vary` names `Accept, Accept-Encoding` for them. JSON is compressed by Cloudflare's edge. The `ETag` is always the tag of the uncompressed body.
+- **User-Agent.** Send a `User-Agent` header. The Cloudflare zone blocks the default Python `urllib` User-Agent (HTTP 403, Cloudflare error 1010); `curl`, `python-requests`, `axios`, Go and browsers pass.
+- **Warm reads.** Repeated `GET /v3/documents/{key}` requests are answered from the edge (`X-Relaton-Cache: hit`) without a query to the dataset; a re-ingest invalidates them.
+
 ## Try It
 
 Enter a document key below and pick a serialization to see the live response:
