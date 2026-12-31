@@ -43,6 +43,7 @@ serialization — via the `Accept` header, or an explicit `format` parameter:
 | Relaton JSON | `application/json` (default) or `format=json` | The lossless model serialization |
 | Relaton XML | `application/relaton+xml` or `format=xml` | Bibdata XML, streamed from storage |
 | Relaton YAML | `application/yaml` or `format=yaml` | The model as YAML |
+| BibTeX / RIS / CSL-JSON | `application/x-bibtex`, `text/x-research-info-systems`, `application/vnd.citationstyles.csl+json`, or `format=bibtex\|ris\|csl-json` | Citation exports rendered from the stored record |
 
 ```bash
 curl -s https://api.relaton.org/v3/documents/RFC%208446
@@ -52,15 +53,75 @@ curl -s -H 'Accept: application/relaton+xml' https://api.relaton.org/v3/document
 Errors are RFC 9457 problem+json: `404` for an unknown key, `406` when XML is
 negotiated but the document has no stored XML serialization.
 
+### DOI and ISBN keys
+
+A key the curated datasets do not hold that names a DOI or an ISBN is answered
+from a shared read-through cache: the API fetches the record from the
+upstream, validates it against the Relaton model, stores it and serves it with
+the same ETag / `304` semantics.
+
+```bash
+curl -s https://api.relaton.org/v3/documents/doi%3A10.1002%2F9781118653128
+curl -s https://api.relaton.org/v3/documents/isbn%3A9780306406157
+```
+
+- **DOI** (Crossref): any spelling — `doi:10.1002/9781118653128`,
+  `https://doi.org/10.1002/9781118653128`, the bare `10.1002/9781118653128`
+  (case-insensitive) — is one entry. An ISBN is one entry as its ISBN-13:
+  `isbn:9780306406157`, `ISBN 0-306-40615-2`, `urn:isbn:…` and the ISBN-10
+  `0306406152` all name the same record.
+- Provenance headers: `X-Relaton-Cache` (`hit` | `stale` | `miss` | `negative`),
+  `X-Relaton-Remote-Namespace`, `X-Relaton-Remote-Age` (seconds since fetched).
+- A source-confirmed miss answers `404` with `X-Relaton-Cache: negative`; an
+  upstream that cannot answer, with nothing stored, answers `503` with
+  `Retry-After`.
+
 ## Search
 
 ```
-GET https://api.relaton.org/v3/documents?q=…&flavor=…&year=…&limit=…&cursor=…
+GET https://api.relaton.org/v3/documents?q=…&flavor=…&year=…&doctype=…&status=…&limit=…&cursor=…
 ```
 
 Results are key-ordered and cursor-paginated: the response carries
 `next_cursor`, and the `Link` header holds `rel="next"` when more pages
-remain. Filters: `q` (title text), `flavor`, `year`, `doctype`, `status`.
+remain. Filters: `flavor`, `year`, `doctype`, `status`.
+
+`q` searches the primary identifier and the title shown for each record by
+substring (any script, any letter case), and the titles in other languages by
+words (`other_titles`). When the match is in a title in another language the
+item carries `highlight` — the matched title with the matched words in
+`<mark>`.
+
+For relevance ranking use the hybrid search:
+
+```
+GET https://api.relaton.org/v3/search?q=…&flavor=…&doctype=…&status=…&year=…&availability=…&limit=…&cursor=…
+```
+
+It fuses an identifier pin with keyword (docid, title, abstract and the titles
+in other languages), trigram and semantic lanes; each item carries its
+per-lane ranks (`lanes`), the matched text (`highlight`) and its
+`availability` (`open` | `preview` | `commercial` | `unknown`).
+
+## Batch resolution
+
+```
+POST https://api.relaton.org/v3/documents/batch
+{"queries": ["ISO 9001:2015", "RFC 8446", "doi:10.1002/9781118653128"], "format"?: "json|yaml|bibtex|ris|csl-json", "select"?: ["title", "date"]}
+```
+
+Resolve up to 100 identifiers or keys in one request: one result per query in
+request order, with `status` (`found` | `not_found`), `matched_by` (`key`,
+`lookup`, `slug`, `docid`, `undated` or `remote`) and the record (`record` as
+JSON, projected to `select`; or `content` in another format). Each query walks
+the same identifier lanes as `GET /v3/documents/{key}`, and a query that names
+a DOI or ISBN the datasets miss answers from the remote cache.
+
+```bash
+curl -s https://api.relaton.org/v3/documents/batch \
+  -H 'Content-Type: application/json' \
+  -d '{"queries":["ISO 9001:2015","RFC 8446","doi:10.1002/9781118653128"]}'
+```
 
 ## Supported Organizations
 
@@ -77,21 +138,38 @@ coverage (per-flavor document counts and index timestamps) is at
 The interface is specified in two complementary ways:
 
 - **OpenAPI 3.1** — machine-readable spec at [api.relaton.org/openapi.json](https://api.relaton.org/openapi.json), interactive reference at [api.relaton.org/docs](https://api.relaton.org/docs).
-- **GraphQL** — the schema mirrors the [Relaton model](/model/): a
-  `BibliographicItem` with every docid, title (all languages), date,
-  contributor, relation, and classification. Search across *all* flavors at
-  once at [api.relaton.org/graphql](https://api.relaton.org/graphql)
-  (GraphiQL playground included):
+- **GraphQL** — the schema is derived from the [Relaton model](/model/):
+  the API publishes the model JSON Schema at `/schema/relaton-bib-item.json`
+  and one GraphQL type per model definition and every model attribute per
+  field come from it — `BibliographicItem` has `docidentifier`, `title` (all
+  languages), `date`, `contributor`, `relation`, `series`, `classification`,
+  `status`, `language`, `script`, `edition`, `ext` and the rest. Every type
+  carries `unmodeled` (stored properties the model type does not declare) and
+  the root carries `raw` (the stored record JSON exactly), so nothing stored
+  is ever dropped. The API adds `key`, `flavor`, `indexedAt`, the opt-in
+  `xml` (the stored bibdata XML) and `relation { target item }` traversal.
+  Query roots: `document(key)`, `documentsByKeys(keys)` (up to 100 keys at
+  once, results aligned with the input), `documents(key/flavor/title/year/
+  doctype/status/contributor/relation, first, after)`, `flavors`, `version`.
+  A DOI or ISBN key answers through the remote cache too. Query at
+  [api.relaton.org/graphql](https://api.relaton.org/graphql) (GraphiQL
+  playground included):
 
 ```bash
 curl -s https://api.relaton.org/graphql \
   -H 'Content-Type: application/json' \
-  -d '{"query":"{ documents(title: \"risk assessment\", first: 5) { edges { node { key flavor docids { content } titles { content language } } } } }"}'
+  -d '{"query":"{ documents(title: \"risk assessment\", first: 5) { edges { node { key flavor docidentifier { content } title { content language } } } } }"}'
 ```
 
-Relations traverse across flavors: `relations { type target item { key } }`
-resolves the related document, and `documents(relation: { type: "updates" })`
-filters by relation.
+```bash
+curl -s https://api.relaton.org/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"{ document(key: \"ISO 19115-1:2014\") { key title { content language } relation { type target item { key } } ext { doctype { content } } unmodeled } }"}'
+```
+
+Relations traverse across flavors: `relation { item { key } }` resolves the
+related document, and `documents(relation: { type: "updates" })` filters by
+relation.
 
 ## Rate Limits
 
