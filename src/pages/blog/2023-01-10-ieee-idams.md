@@ -38,8 +38,8 @@ publications, including:
 - **Books** — IEEE-published books, including chapter-level metadata.
 - **Multimedia** — audiovisual content published by IEEE.
 
-The format has been refined over many years, with the current version
-(Version 4.1, December 2022) incorporating significant enhancements. The gem
+The format has been refined over many years; the current version
+(Version 4.1, December 2022) adds the elements described below. The gem
 is developed against IEEE Publishing Technology's *Books Metadata Description
 and XML Documentation* for that version, which is the document that defines
 the element names, their nesting and their attributes; the DTD is the
@@ -80,7 +80,7 @@ enhancements included:
 
 ## The ieee-idams gem
 
-The `ieee-idams` gem implements a comprehensive object model that maps every
+The `ieee-idams` gem implements an object model that maps every
 element of the IDAMS XML format to Ruby objects. The library covers all
 elements of the exchange format:
 
@@ -208,7 +208,7 @@ bibliographic source for all IEEE publications. With this gem, you can:
 
 1. **Look up IEEE standards** using their IEEE standard numbers.
 2. **Generate accurate citations** for journal articles and conference papers.
-3. **Access comprehensive metadata** including sponsorship, ICS codes, and
+3. **Read the full metadata** including sponsorship, ICS codes, and
    publication history.
 
 ## Conclusion

@@ -198,9 +198,9 @@ integration allows users to easily retrieve bibliographic information for books
 using their ISBN.
 
 The new functionality is implemented in the
-[relaton-isbn](https://github.com/relaton/relaton-isbn) gem. This addition to
-the Relaton ecosystem further enhances its ability to provide comprehensive
-bibliographic data across various identification systems.
+[relaton-isbn](https://github.com/relaton/relaton-isbn) gem. The addition
+brings books identified by ISBN into the same bibliographic data model as
+standards and other resources.
 
 Relaton supports retrieval of both ISBN-10 and ISBN-13 from OpenLibrary.
 
@@ -348,7 +348,7 @@ published."
 
 However, using OpenLibrary data comes with its own set of challenges:
 
-* Data quality varies significantly across entries;
+* Data quality varies widely across entries;
 * Metadata is not consistently normalized;
 * Book information can be incomplete or outdated;
 * Duplicate entries for the same book are common;
@@ -446,10 +446,10 @@ publications database.
 
 ## Conclusion
 
-The addition of ISBN support to Relaton through OpenLibrary integration
-represents a significant enhancement to the Relaton ecosystem. It provides
-researchers, librarians, and developers with a powerful tool for retrieving
-standardized bibliographic data for books.
+The addition of ISBN support to Relaton through OpenLibrary brings books into
+the same lookup as every other Relaton flavor. It gives researchers,
+librarians, and developers a direct way to retrieve standardized
+bibliographic data for books.
 
 We encourage users to explore this new functionality, contribute to its
 development, and provide feedback to help improve this valuable resource for the
