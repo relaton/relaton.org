@@ -24,11 +24,13 @@ dataset repo ([#953](https://github.com/relaton/relaton/pull/953),
 [#955](https://github.com/relaton/relaton/pull/955),
 [#957](https://github.com/relaton/relaton/pull/957)). The GraphQL/HTTP fetchers
 for the new flavours live in the new producer gem,
-[relaton-fetch](https://github.com/relaton/relaton-fetch).
+[relaton-fetch](https://github.com/relaton/relaton-fetch). If you cite ASTM,
+ASME or AAMI documents, `Relaton::Db` now resolves them the same way it
+resolves every other flavor.
 
 ## What a flavor is
 
-Every standards body Relaton fetches is a flavor bundled in the combined gem: a `Relaton::<Flavor>` module whose processor registers a prefix and default prefixes with the registry, so `Relaton::Db` can route a reference to the right body by its identifier. Each flavor ships its own `pubid` grammar — the structured identifier parser that turns a printed designation into its parts and back — and its own `relaton-data-*` dataset repository, the record corpus the gem reads when it fetches a document. Flavor code loads on demand via `autoload`; a flavor the process never names is never loaded.
+Every standards body Relaton fetches is a flavor bundled in the combined gem: a `Relaton::<Flavor>` module whose processor registers a prefix and default prefixes with the registry, so `Relaton::Db` can route a reference you give it to the right body by its identifier. Each flavor ships its own `pubid` grammar — the structured identifier parser that turns a printed designation into its parts and back — and its own `relaton-data-*` dataset repository, the record corpus the gem reads when it fetches a document. Flavor code loads on demand via `autoload`; a flavor the process never names is never loaded.
 
 Two kinds of source feed the new flavors. ASTM and AAMI deposit their standards with Crossref as DOI-registered works, while ASME publishes its catalogue as a public JSON API. The producer side lives in a separate gem, [relaton-fetch](https://github.com/relaton/relaton-fetch): the crawlers, adapters and index builders that populate the `relaton-data-*` repositories. The dependency is one-way — `relaton-fetch` depends on `relaton` and `pubid`, and `relaton` never depends on it — and its pipeline is shared across flavors: prepare, enumerate, fetch in a worker pool, validate, store write, prune, then the index build. One bad record never stops a crawl; it is counted, listed and warned about.
 
@@ -52,7 +54,7 @@ Each flavor's dataset is crawled into a `relaton-data-*` repository and indexed 
 | `asme` | 1,095 |
 | `aami` | 289 |
 
-For example, a search returns the ASTM records directly from the index:
+For example, you can search the index for ASTM records directly:
 
 ```console
 $ curl -s "https://api.relaton.org/v3/search?q=ASTM&limit=1"
@@ -92,11 +94,27 @@ The remaining new publishers — API, ASD-STAN, AIA, AMCA, ASHRAE and CSA — sh
 in Relaton 3.1.69 the next day
 ([release](https://github.com/relaton/relaton/releases/tag/v3.1.69)).
 
+## Limitations
+
+Each flavor only reaches the data its source publishes. ASTM's Crossref
+deposits carry no designation in the title and no publication date, so
+the adapter reads the designation from the DOI and the document class
+from the head of the title. ASME's catalogue mixes standards with 608
+ASME Press books, which the record filter drops; AAMI's 358 deposits
+include 55 guides and monographs with no designation, which are skipped
+rather than failed. A designation the published grammar cannot read is
+written and dated but stays out of the index until the grammar reads the
+shape.
+
 ## Install
+
+Install the release with:
 
 ```console
 $ gem install relaton -v 3.1.68
 ```
 
 See the [Relaton 3.1.68 release notes](https://github.com/relaton/relaton/releases/tag/v3.1.68)
-and the [Relaton repository](https://github.com/relaton/relaton).
+and the [Relaton repository](https://github.com/relaton/relaton). If you find an
+ASTM, ASME or AAMI designation that does not parse,
+[file an issue](https://github.com/relaton/relaton/issues).

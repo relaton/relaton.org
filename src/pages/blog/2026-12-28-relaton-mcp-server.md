@@ -11,7 +11,7 @@ description: "The Relaton Index is now available over the Model Context Protocol
 
 The Relaton MCP server makes the Relaton Index — around 48 SDOs and 1.3M+
 documents, from ISO, IEC, ITU, IEEE, NIST, BIPM, OGC, IETF, ETSI, BSI and more —
-available to any Model Context Protocol client. There are two ways to connect,
+available to any Model Context Protocol client. You can connect in two ways,
 and both expose the same nine tools:
 
 * **Hosted endpoint** — `https://mcp.relaton.org/mcp` over Streamable HTTP. No
@@ -23,7 +23,7 @@ The server lives in
 [relaton/relaton-mcp](https://github.com/relaton/relaton-mcp) and is listed in
 the official MCP registry as `org.relaton/mcp`.
 
-The Model Context Protocol is how an AI client discovers and calls the tools a server offers: the client asks the server for its tool list and its JSON Schema, then calls a tool by name with arguments, and gets structured content back. The Relaton MCP server makes that surface thin on purpose. It is a stateless transport over the v3 API — no session, no database of its own, no cached copy of the index — so a tool call is a request to `api.relaton.org` and the answer is the API's own answer. The hosted endpoint is public and read-only: no account, no API key, no install.
+The Model Context Protocol is how an AI client discovers and calls the tools a server offers: the client asks the server for its tool list and its JSON Schema, then calls a tool by name with arguments, and gets structured content back. The Relaton MCP server makes that surface thin on purpose. It is a stateless transport over the v3 API — no session, no database of its own, no cached copy of the index — so a tool call is a request to `api.relaton.org` and the answer is the API's own answer. The hosted endpoint is public and read-only: you need no account, no API key and no install.
 
 ## Nine tools, each one endpoint
 
@@ -46,7 +46,7 @@ The tools cover the whole discovery path a client needs. `search` takes a title 
 
 ## Connect a client
 
-The hosted endpoint (Streamable HTTP), for Claude Desktop, Cursor and other
+Add the hosted endpoint (Streamable HTTP) to Claude Desktop, Cursor and other
 `mcpServers` clients:
 
 ```json
@@ -67,17 +67,17 @@ VS Code uses its `servers` block:
 
 The Claude Desktop config is at
 `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS or
-`%APPDATA%\Claude\claude_desktop_config.json` on Windows, and the hosted
-endpoint can also be added without editing files: Settings → Connectors → Add
+`%APPDATA%\Claude\claude_desktop_config.json` on Windows, and you can also add
+the hosted endpoint without editing files: Settings → Connectors → Add
 custom connector, with URL `https://mcp.relaton.org/mcp`. Cursor's config is at
 `~/.cursor/mcp.json` globally or `.cursor/mcp.json` in a project, and VS Code's
 is at `.vscode/mcp.json`. The npm package runs on Node 20 or later and needs
-nothing installed globally; it reads `RELATON_API_BASE` to point at a different
-API, defaulting to `https://api.relaton.org`.
+nothing installed globally; set `RELATON_API_BASE` to point it at a different
+API — it defaults to `https://api.relaton.org`.
 
 ## Try it from the shell
 
-The hosted endpoint speaks JSON-RPC over HTTP:
+You can call the hosted endpoint from the shell; it speaks JSON-RPC over HTTP:
 
 ```sh
 curl -s https://mcp.relaton.org/mcp \
@@ -91,8 +91,8 @@ The `search` tool returns the same JSON payload as `GET /v3/search`: each item
 carries its `key`, `flavor`, `title`, `year`, `availability`, and an `exports`
 map with `bibtex`, `ris`, `csl-json`, `xml` and `yaml` URLs. The call is a
 plain JSON-RPC `tools/call` over the Streamable HTTP endpoint — `method`,
-`params.name` and `params.arguments` — and the response is the tool result the
-client would receive in its own UI.
+`params.name` and `params.arguments` — and the response is the tool result
+you would see in your client's own UI.
 
 ## Privacy, hosting and the registry
 
@@ -115,6 +115,14 @@ provenance through npm Trusted Publishing (OIDC, no tokens), and the registry
 entry `org.relaton/mcp` is domain-verified with a DNS TXT record; its
 `server.json` also declares the npm package, so the listing carries the
 `npx @relaton/mcp` install path.
+
+## Limitations
+
+The hosted endpoint is read-only and has no accounts: write scopes do not
+exist yet, and the OAuth 2.1 support in the Worker stays off by default.
+The server keeps no state of its own — no session, no database, no cached
+copy of the index — so every tool result is the `api.relaton.org` answer
+at the moment you call it. The stdio package requires Node 20 or later.
 
 ## Coverage
 
