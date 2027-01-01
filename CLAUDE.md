@@ -39,7 +39,7 @@ Pages live in `src/pages/`. Markdown pages declare their layout in frontmatter (
 | Flavors | `src/pages/flavors/[flavor].astro` | Dynamic routes over `src/data/flavors.ts`; citation guide markdown read from root `flavors/content/{id}.md` and rendered server-side with `marked` |
 | Specs | `src/pages/specs/` | Specification documents (relaton-yaml, relaton-render, cli, ruby, asciibib) |
 | Software | `src/pages/software/[gem].astro` | Dynamic routes over `src/data/software.ts`; content from root `software/content/{id}.md` |
-| Blog | `src/pages/blog/` | Posts (`BlogPost.astro` layout renders `BlogByline` from frontmatter) + index island |
+| Blog | `src/pages/blog/` | Posts (`BlogPost.astro` layout renders `BlogByline` from frontmatter and emits `BlogPosting` + `BreadcrumbList` JSON-LD from `src/lib/blog-jsonld.ts`; `Page.astro` forwards the `head` slot) + index island. The post `date` is normalised to `T00:00:00Z`, `dateModified` comes from `last-updated.json`, and the default image is `public/og-image.png` (1200×630; override with frontmatter `image`) |
 | API | `src/pages/api/index.mdx` | API docs with `<ApiDemo client:visible />` island |
 | About / Get Started | `src/pages/about.md`, `src/pages/get-started.md` | `Docs.astro` layout without sidebar |
 

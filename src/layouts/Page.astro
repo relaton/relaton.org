@@ -9,6 +9,7 @@ const { frontmatter } = Astro.props;
 ---
 
 <Base title={frontmatter?.title ? `${frontmatter.title} — Relaton` : "Relaton"} description={frontmatter?.description}>
+  <slot name="head" slot="head" />
   <div class="vppage">
     <slot />
   </div>
