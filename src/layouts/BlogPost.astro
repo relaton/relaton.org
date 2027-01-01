@@ -2,17 +2,41 @@
 import Page from "./Page.astro";
 import BlogByline from "../components/BlogByline.vue";
 import { formatLastUpdated, lastUpdatedFor } from "../lib/last-updated";
+import { SITE_ORIGIN, jsonLdScriptBody } from "../lib/catalog";
+import { blogPostingJsonLd, breadcrumbJsonLd } from "../lib/blog-jsonld";
 
 interface Props {
-  frontmatter?: { title?: string; description?: string; authors?: string[]; date?: string };
+  frontmatter?: {
+    title?: string;
+    description?: string;
+    authors?: string[];
+    date?: string | Date;
+    image?: string;
+  };
 }
 
 const { frontmatter } = Astro.props;
 const lastUpdatedIso = lastUpdatedFor(Astro.url.pathname);
 const lastUpdatedLabel = lastUpdatedIso ? formatLastUpdated(lastUpdatedIso) : null;
+const canonical = `${SITE_ORIGIN}${Astro.url.pathname}`;
+const title = frontmatter?.title ?? "";
+const posting = blogPostingJsonLd({
+  title,
+  description: frontmatter?.description,
+  date: frontmatter?.date,
+  modified: lastUpdatedIso,
+  authors: frontmatter?.authors,
+  url: canonical,
+  image: frontmatter?.image,
+});
+const breadcrumb = breadcrumbJsonLd(title, canonical);
 ---
 
 <Page frontmatter={frontmatter}>
+  {posting && (
+    <script slot="head" type="application/ld+json" is:inline set:html={jsonLdScriptBody(posting)} />
+  )}
+  <script slot="head" type="application/ld+json" is:inline set:html={jsonLdScriptBody(breadcrumb)} />
   <article class="blog-post">
     <BlogByline authors={frontmatter?.authors} date={frontmatter?.date} />
     <div class="prose prose-relaton dark:prose-invert max-w-none" data-pagefind-body data-code-copy>
